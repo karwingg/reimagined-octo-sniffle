@@ -59,6 +59,10 @@ jobs:
         with:
           terraform_version: 1.8.1
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
       - name: Get branch name
         id: branch-name
         uses: tj-actions/branch-names@v5
