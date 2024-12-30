@@ -8,7 +8,7 @@ on:
 
 permissions:
   statuses: write
-  contents: read
+  contents: write
   pull-requests: read
 
 jobs:
@@ -87,10 +87,10 @@ jobs:
       - uses: stefanzweifel/git-auto-commit-action@v5
         with:
           branch: ${{ steps.pr_data.outputs.branch }}
-          commit_message: 'terraform-fmt actions: linted terraform configuration for branch ${{ steps.pr_data.outputs.sha }}'
+          commit_message: 'terraform-fmt actions: linted terraform configuration for branch ${{ steps.pr_data.outputs.branch }}'
           commit_user_name: sea-capital-services-actions
           commit_user_email: sea-capital-services-actions@rytbank.my
-
+          
       - name: Set final commit status
         uses: myrotvorets/set-commit-status-action@master
         if: always()
