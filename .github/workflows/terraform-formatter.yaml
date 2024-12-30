@@ -80,9 +80,8 @@ jobs:
           CHANGED_FILES=$(git diff --name-only $TARGET_SHA $MAIN_SHA)
 
           for changed_file in $CHANGED_FILES; do 
-            echo "Checking terraform fmt on ${changed_file}..."
-
             if [[ $changed_file == *.tf ]]; then 
+              echo "Checking terraform fmt on ${changed_file}..."
               terraform fmt -write=true $changed_file
               FMT_STATUS=$(echo $?)
 
