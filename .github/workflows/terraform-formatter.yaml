@@ -61,10 +61,6 @@ jobs:
       - name: Fetch Latest Main Branch
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BODY: |
-            This branch is out-of-date with the remote base branch.
-
-            You have triggered and actions workflow to format your pull request, latest changes will now be merged. :sparkles:
         run: |
           git config user.name "sea-capital-services-actions"
           git config user.email "sea-capital-services-actions@rytbank.my"
@@ -72,15 +68,24 @@ jobs:
           git fetch --prune --tags origin main
           rm -f gh_tar
 
-          gh pr update-branch ${{ steps.pr_data.outputs.pr_number }}
-          gh issue comment ${{ steps.pr_data.outputs.pr_number }} --body "$BODY"
-          sleep 10
+          UPDATE_OUTPUT=$(gh pr update-branch ${{ github.event.pull_request.number }} 2>&1)
+          EXIT_STATUS=$?
+
+          echo "gh pr update-branch output: $UPDATE_OUTPUT"
+          echo "Exit status: $EXIT_STATUS"
+
+          if [ $EXIT_STATUS -eq 0 ]; then
+            echo "branch_updated=true" >> $GITHUB_OUTPUT
+            sleep 10
+          else
+            echo "branch_updated=false" >> $GITHUB_OUTPUT
+          fi
 
       - name: Run terraform fmt
         run: | 
           set +e 
 
-          echo "CHECK_STATUS=0" >> $GITHUB_ENV
+          echo "CHECK_STATUS=0" >> $GITHUB_OUTPUT
 
           TARGET_SHA=${{ steps.pr_data.outputs.sha }}
           MAIN_SHA=$(git rev-parse origin/main)
@@ -97,7 +102,7 @@ jobs:
 
               if [[ $FMT_STATUS -ne 0 ]]; then
                 echo "terraform fmt failed - ${changed_file}" >> $GITHUB_STEP_SUMMARY
-                echo "CHECK_STATUS=1" >> $GITHUB_ENV
+                echo "CHECK_STATUS=1" >> $GITHUB_OUTPUT
               fi 
             fi
           done
@@ -116,3 +121,14 @@ jobs:
           sha: ${{ steps.pr_data.outputs.sha }}
           token: ${{ secrets.GITHUB_TOKEN }}
           status: ${{ job.status }}
+
+      # - name: Update PR Issue Comment
+      #   if: steps.update_branch.outputs.branch_updated == 'true'
+      #   env:
+      #     GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      #     BODY: |
+      #       This branch is out-of-date with the remote base branch.
+
+      #       You have triggered and actions workflow to format your pull request, latest changes will now be merged. :sparkles:
+      #   run: |
+      #     gh issue comment ${{ steps.pr_data.outputs.pr_number }} --body "$BODY"
