@@ -82,6 +82,7 @@ jobs:
           fi
 
       - name: Run terraform fmt
+        id: terraform_fmt
         run: | 
           set +e 
 
@@ -122,13 +123,11 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           status: ${{ job.status }}
 
-      # - name: Update PR Issue Comment
-      #   if: steps.update_branch.outputs.branch_updated == 'true'
-      #   env:
-      #     GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      #     BODY: |
-      #       This branch is out-of-date with the remote base branch.
-
-      #       You have triggered and actions workflow to format your pull request, latest changes will now be merged. :sparkles:
-      #   run: |
-      #     gh issue comment ${{ steps.pr_data.outputs.pr_number }} --body "$BODY"
+      - name: Update PR Issue Comment
+        if: steps.update_branch.outputs.branch_updated == 'false' || steps.terraform_fmt.outputs.CHECK_STATUS == '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BODY: |
+            This branch is already up-to-date with the remote base branch. :sparkles:
+        run: |
+          gh issue comment ${{ steps.pr_data.outputs.pr_number }} --body "$BODY"
