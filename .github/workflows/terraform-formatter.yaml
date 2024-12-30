@@ -58,42 +58,18 @@ jobs:
         with:
          version: 2.59.0
 
-      - name: Fetch Latest Main Branch
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          git config user.name "sea-capital-services-actions"
-          git config user.email "sea-capital-services-actions@rytbank.my"
-    
-          git fetch --prune --tags origin main
-          rm -f gh_tar
-
-          UPDATE_OUTPUT=$(gh pr update-branch ${{ github.event.pull_request.number }} 2>&1)
-          EXIT_STATUS=$?
-
-          echo "gh pr update-branch output: $UPDATE_OUTPUT"
-          echo "Exit status: $EXIT_STATUS"
-
-          if [ $EXIT_STATUS -eq 0 ]; then
-            echo "branch_updated=true" >> $GITHUB_OUTPUT
-            sleep 10
-          else
-            echo "branch_updated=false" >> $GITHUB_OUTPUT
-          fi
-
       - name: Run terraform fmt
         id: terraform_fmt
         run: | 
           set +e 
 
           echo "CHECK_STATUS=0" >> $GITHUB_OUTPUT
+          git fetch --prune --tags origin main
 
           TARGET_SHA=${{ steps.pr_data.outputs.sha }}
           MAIN_SHA=$(git rev-parse origin/main)
           echo "Comparing $TARGET_SHA with $MAIN_SHA"
 
-          git pull origin ${{ steps.pr_data.outputs.branch }}
-          
           # Get the list of changed files
           CHANGED_FILES=$(git diff --name-only $TARGET_SHA $MAIN_SHA)
 
@@ -116,6 +92,24 @@ jobs:
           commit_message: 'actions: linted terraform configuration for branch ${{ steps.pr_data.outputs.branch }}'
           commit_user_name: sea-capital-services-actions
           commit_user_email: sea-capital-services-actions@rytbank.my
+
+      - name: Fetch Latest Main Branch
+        id: update_branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          UPDATE_OUTPUT=$(gh pr update-branch ${{ github.event.pull_request.number }} 2>&1)
+
+          echo "gh pr update-branch output: $UPDATE_OUTPUT"
+
+          if echo "$UPDATE_OUTPUT" | grep -q "PR branch updated"; then
+            echo "branch_updated=true" >> $GITHUB_OUTPUT
+            echo "PR branch was successfully updated."
+          else
+            echo "branch_updated=false" >> $GITHUB_OUTPUT
+            echo "PR branch was already up to date or an unexpected message was received."
+          fi
+          rm -f gh_tar
 
       - name: Set final commit status
         uses: myrotvorets/set-commit-status-action@master
