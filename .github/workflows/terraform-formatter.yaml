@@ -6,10 +6,10 @@ on:
         required: true
         type: string
 
-permissions:
-  statuses: write
-  contents: write
-  pull-requests: read
+permissions: write-all
+  # statuses: write
+  # contents: write
+  # pull-requests: read
 
 jobs:
   terraform-fmt:
@@ -31,6 +31,7 @@ jobs:
         run: |
           echo "::set-output name=branch::${{ fromJson(steps.request.outputs.data).head.ref }}"
           echo "::set-output name=sha::${{ fromJson(steps.request.outputs.data).head.sha }}"
+          echo "::set-output name=pr_number::${{ github.event.issue.number }}"
 
       - name: Set commit status as pending
         uses: myrotvorets/set-commit-status-action@master
@@ -62,7 +63,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           git fetch --prune --tags origin main
-          gh pr update-branch --rebase
+          gh pr update-branch ${{ steps.pr_data.outputs.pr_number }} --rebase
 
       - name: Run terraform fmt
         run: | 
