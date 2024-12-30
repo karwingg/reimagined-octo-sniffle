@@ -98,7 +98,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          UPDATE_OUTPUT=$(gh pr update-branch ${{ github.event.pull_request.number }} 2>&1)
+          UPDATE_OUTPUT=$(gh pr update-branch ${{ github.event.issue.number }} 2>&1)
 
           echo "gh pr update-branch output: $UPDATE_OUTPUT"
 
