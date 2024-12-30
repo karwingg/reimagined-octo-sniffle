@@ -1,0 +1,93 @@
+name: Devops Infrastructure terraform fmt
+on:
+  workflow_call:
+    inputs:
+      github-runner:
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+  pull-requests: read
+
+jobs:
+  terraform-fmt:
+    runs-on: ${{ inputs.github-runner }}
+    if: github.event.issue.pull_request != null && contains(github.event.comment.body, '/fmt')
+    outputs:
+      CHECK_STATUS: ${{ env.CHECK_STATUS }}
+    steps:
+      - name: Github API Request
+        id: request
+        uses: octokit/request-action@v2.0.0
+        with:
+          route: ${{ github.event.issue.pull_request.url }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Get PR information
+        id: pr_data
+        run: |
+          echo "::set-output name=branch::${{ fromJson(steps.request.outputs.data).head.ref }}"
+          echo "::set-output name=sha::${{ fromJson(steps.request.outputs.data).head.sha }}"
+
+      - name: Set commit status as pending
+        uses: myrotvorets/set-commit-status-action@master
+        with:
+          sha: ${{ steps.pr_data.outputs.sha }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+          status: pending
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pr_data.outputs.branch }}
+          token: ${{ secrets.READ_GITHUB_REPOS_TOKEN }}
+
+      - name: Configure terraform 
+        uses: hashicorp/setup-terraform@v2 
+        with:
+          terraform_version: 1.8.1
+
+      - name: Get changed files
+        id: changed-files
+        uses: tj-actions/changed-files@v35
+        with:
+          files: |
+            **.tf
+          json: true
+
+      - name: Run terraform fmt
+        run: | 
+          set +e 
+
+          echo "CHECK_STATUS=0" >> $GITHUB_ENV
+
+          for changed_file in ${{ steps.changed-files.outputs.all_changed_files }}; do 
+            echo "Checking terraform fmt on ${changed_file}..."
+
+            if [[ $changed_file == *.tf ]]; then 
+              terraform fmt -check $changed_file
+              FMT_STATUS=$(echo $?)
+
+              if [[ $FMT_STATUS -ne 0 ]]; then
+                echo "terraform fmt failed - ${changed_file}" >> $GITHUB_STEP_SUMMARY
+                echo "CHECK_STATUS=1" >> $GITHUB_ENV
+              fi 
+            fi
+          done
+
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          branch: ${{ steps.pr_data.outputs.branch }}
+          commit_message: 'terraform-fmt actions: linted terraform configuration for branch ${{ steps.pr_data.outputs.sha }}'
+          commit_user_name: sea-capital-services-actions
+          commit_user_email: sea-capital-services-actions@rytbank.my
+
+      - name: Set final commit status
+        uses: myrotvorets/set-commit-status-action@master
+        if: always()
+        with:
+          sha: ${{ steps.pr_data.outputs.sha }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+          status: ${{ job.status }}
