@@ -31,7 +31,6 @@ jobs:
         run: |
           echo "::set-output name=branch::${{ fromJson(steps.request.outputs.data).head.ref }}"
           echo "::set-output name=sha::${{ fromJson(steps.request.outputs.data).head.sha }}"
-          echo "::set-output name=base_sha::$(git rev-parse origin/main)"
 
       - name: Set commit status as pending
         uses: myrotvorets/set-commit-status-action@master
@@ -45,6 +44,12 @@ jobs:
           ref: ${{ steps.pr_data.outputs.branch }}
           token: ${{ secrets.READ_GITHUB_REPOS_TOKEN }}
 
+      - name: Get main branch SHA
+        id: main_sha
+        run: |
+          MAIN_SHA=$(git rev-parse origin/main)
+          echo "main_sha=${MAIN_SHA}" >> $GITHUB_ENV
+
       - name: Configure terraform 
         uses: hashicorp/setup-terraform@v2 
         with:
@@ -54,7 +59,7 @@ jobs:
         id: changed-files
         uses: tj-actions/changed-files@v35
         with:
-          base_sha: ${{ steps.pr_data.outputs.base_sha }}
+          base_sha: ${{ env.main_sha }}
           files: |
             **.tf
 
