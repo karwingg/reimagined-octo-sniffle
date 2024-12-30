@@ -54,6 +54,9 @@ jobs:
         with:
           node-version: 21
 
+      - continue-on-error: true
+        run: rm -f gh_tar
+
       - uses: ksivamuthu/actions-setup-gh-cli@v3
         continue-on-error: true
         with:
