@@ -51,6 +51,9 @@ jobs:
           MAIN_SHA=$(git rev-parse origin/main)
           echo "main_sha=${MAIN_SHA}" >> $GITHUB_ENV
 
+      - name: Fetch Latest Main Branch
+        run: git fetch origin main
+
       - name: Configure terraform 
         uses: hashicorp/setup-terraform@v2 
         with:
