@@ -58,6 +58,8 @@ jobs:
          version: 2.59.0
 
       - name: Fetch Latest Main Branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git fetch --prune --tags origin main
           gh pr update-branch --rebase
