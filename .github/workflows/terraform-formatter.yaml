@@ -60,7 +60,7 @@ jobs:
 
       - name: Fetch Latest Main Branch
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BODY: |
             This branch is out-of-date with the remote base branch.
 
