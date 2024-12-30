@@ -74,7 +74,7 @@ jobs:
             echo "Checking terraform fmt on ${changed_file}..."
 
             if [[ $changed_file == *.tf ]]; then 
-              terraform fmt -check $changed_file
+              terraform fmt -write=true $changed_file
               FMT_STATUS=$(echo $?)
 
               if [[ $FMT_STATUS -ne 0 ]]; then
