@@ -62,20 +62,20 @@ jobs:
       - name: Get PR information
         id: pr_data2
         run: |
-          echo "::set-output name=branch::${{ fromJson(steps.request_2.outputs.data).head.ref }}"
-          echo "::set-output name=sha::${{ fromJson(steps.request_2.outputs.data).head.sha }}"
+          echo "::set-output name=branch::${{ fromJson(steps.request2.outputs.data).head.ref }}"
+          echo "::set-output name=sha::${{ fromJson(steps.request2.outputs.data).head.sha }}"
           echo "::set-output name=pr_number::${{ github.event.issue.number }}"
 
       - name: Set commit status as pending
         uses: myrotvorets/set-commit-status-action@master
         with:
-          sha: ${{ steps.pr_data_2.outputs.sha }}
+          sha: ${{ steps.pr_data2.outputs.sha }}
           token: ${{ secrets.GITHUB_TOKEN }}
           status: pending
 
       - uses: actions/checkout@v4
         with:
-          ref: ${{ steps.pr_data_2.outputs.branch }}
+          ref: ${{ steps.pr_data2.outputs.branch }}
           token: ${{ secrets.READ_GITHUB_REPOS_TOKEN }}
           fetch-depth: 0
 
@@ -98,7 +98,7 @@ jobs:
           echo "CHECK_STATUS=0" >> $GITHUB_OUTPUT
           git fetch --prune --tags origin main
 
-          TARGET_SHA=${{ steps.pr_data_2.outputs.sha }}
+          TARGET_SHA=${{ steps.pr_data2.outputs.sha }}
           MAIN_SHA=$(git rev-parse origin/main)
           echo "Comparing $TARGET_SHA with $MAIN_SHA"
 
@@ -121,8 +121,8 @@ jobs:
       - uses: stefanzweifel/git-auto-commit-action@v5
         id: auto_commit_action
         with:
-          branch: ${{ steps.pr_data_2.outputs.branch }}
-          commit_message: 'actions: linted terraform configuration for branch ${{ steps.pr_data_2.outputs.branch }}'
+          branch: ${{ steps.pr_data2.outputs.branch }}
+          commit_message: 'actions: linted terraform configuration for branch ${{ steps.pr_data2.outputs.branch }}'
           commit_user_name: sea-capital-services-actions
           commit_user_email: sea-capital-services-actions@rytbank.my
 
@@ -130,7 +130,7 @@ jobs:
         uses: myrotvorets/set-commit-status-action@master
         if: always()
         with:
-          sha: ${{ steps.pr_data_2.outputs.sha }}
+          sha: ${{ steps.pr_data2.outputs.sha }}
           token: ${{ secrets.GITHUB_TOKEN }}
           status: ${{ job.status }}
 
