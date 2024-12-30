@@ -64,7 +64,7 @@ jobs:
         uses: tj-actions/changed-files@v35
         with:
           base_sha: ${{ env.main_sha }}
-          sha: ${{ steps.pr_data.outputs.branch }}
+          sha: ${{ steps.pr_data.outputs.sha }}
           files: |
             **.tf
 
