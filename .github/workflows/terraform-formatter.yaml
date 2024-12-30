@@ -37,6 +37,11 @@ jobs:
         with:
           ref: ${{ steps.pr_data.outputs.branch }}
           token: ${{ secrets.READ_GITHUB_REPOS_TOKEN }}
+
+      - uses: ksivamuthu/actions-setup-gh-cli@v3
+        continue-on-error: true
+        with:
+         version: 2.59.0
       
       - name: Fetch Latest Main Branch
         id: update_branch
@@ -44,6 +49,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh pr update-branch ${{ github.event.issue.number }}
+          run: rm -f gh_tar
 
       - name: Github API Request
         id: request2
@@ -82,12 +88,6 @@ jobs:
           node-version: 21
 
       - continue-on-error: true
-        run: rm -f gh_tar
-
-      - uses: ksivamuthu/actions-setup-gh-cli@v3
-        continue-on-error: true
-        with:
-         version: 2.59.0
 
       - name: Run terraform fmt
         id: terraform_fmt
