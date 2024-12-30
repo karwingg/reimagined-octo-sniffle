@@ -7,7 +7,7 @@ on:
         type: string
 
 permissions:
-  id-token: write
+  statuses: write
   contents: read
   pull-requests: read
 
