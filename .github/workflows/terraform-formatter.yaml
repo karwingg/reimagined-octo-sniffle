@@ -102,18 +102,17 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # UPDATE_OUTPUT=$(gh pr update-branch ${{ github.event.issue.number }} 2>&1)
-          gh pr update-branch ${{ github.event.issue.number }} 2>&1
+          UPDATE_OUTPUT=$(gh pr update-branch ${{ github.event.issue.number }} 2>&1)
 
-          # echo "gh pr update-branch output: $UPDATE_OUTPUT"
+          echo "gh pr update-branch output: $UPDATE_OUTPUT"
 
-          # if echo "$UPDATE_OUTPUT" | grep -q "PR branch updated"; then
-          #   echo "branch_updated=true" >> $GITHUB_OUTPUT
-          #   echo "PR branch was successfully updated."
-          # else
-          #   echo "branch_updated=false" >> $GITHUB_OUTPUT
-          #   echo "PR branch was already up to date or an unexpected message was received."
-          # fi
+          if echo "$UPDATE_OUTPUT" | grep -q "PR branch updated"; then
+            echo "branch_updated=true" >> $GITHUB_OUTPUT
+            echo "PR branch was successfully updated."
+          else
+            echo "branch_updated=false" >> $GITHUB_OUTPUT
+            echo "PR branch was already up to date or an unexpected message was received."
+          fi
           rm -f gh_tar
 
       - name: Set final commit status
@@ -125,7 +124,7 @@ jobs:
           status: ${{ job.status }}
 
       - name: Update PR Issue Comment
-        if: steps.update_branch.outputs.branch_updated == 'false' || steps.terraform_fmt.outputs.CHECK_STATUS == '0'
+        if: steps.update_branch.outputs.branch_updated == 'false'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BODY: |
