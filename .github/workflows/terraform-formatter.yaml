@@ -67,8 +67,11 @@ jobs:
 
             You have triggered and actions workflow to format your pull request, latest changes from main will be merged into this branch. :sparkles:
         run: |
+          git config user.name "sea-capital-services-actions"
+          git config user.email "sea-capital-services-actions@rytbank.my"
+    
           git fetch --prune --tags origin main
-          rm gh_tar
+          rm -f gh_tar
 
           gh pr update-branch ${{ steps.pr_data.outputs.pr_number }}
           gh issue comment ${{ steps.pr_data.outputs.pr_number }} --body "$BODY"
