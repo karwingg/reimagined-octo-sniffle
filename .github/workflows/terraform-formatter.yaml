@@ -6,10 +6,10 @@ on:
         required: true
         type: string
 
-permissions: write-all
-  # statuses: write
-  # contents: write
-  # pull-requests: read
+permissions:
+  statuses: write
+  contents: write
+  pull-requests: write
 
 jobs:
   terraform-fmt:
