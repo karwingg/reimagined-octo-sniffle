@@ -10,7 +10,6 @@ permissions:
   statuses: write
   contents: write
   pull-requests: write
-  issues: write
 
 jobs:
   terraform-fmt:
@@ -62,10 +61,10 @@ jobs:
       - name: Fetch Latest Main Branch
         env:
           GH_TOKEN: ${{ github.token }}
-          BODY: >
+          BODY: |
             This branch is out-of-date with the remote base branch.
 
-            You have triggered and actions workflow to format your pull request, latest changes from main will be merged into this branch. :sparkles:
+            You have triggered and actions workflow to format your pull request, latest changes will now be merged. :sparkles:
         run: |
           git config user.name "sea-capital-services-actions"
           git config user.email "sea-capital-services-actions@rytbank.my"
