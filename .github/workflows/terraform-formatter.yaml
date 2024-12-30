@@ -53,9 +53,9 @@ jobs:
         id: changed-files
         uses: tj-actions/changed-files@v35
         with:
+          since_last_remote_commit: true
           files: |
             **.tf
-          json: true
 
       - name: Run terraform fmt
         run: | 
