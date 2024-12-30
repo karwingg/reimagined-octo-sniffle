@@ -91,6 +91,8 @@ jobs:
           TARGET_SHA=${{ steps.pr_data.outputs.sha }}
           MAIN_SHA=$(git rev-parse origin/main)
           echo "Comparing $TARGET_SHA with $MAIN_SHA"
+
+          git pull origin ${{ steps.pr_data.outputs.branch }}
           
           # Get the list of changed files
           CHANGED_FILES=$(git diff --name-only $TARGET_SHA $MAIN_SHA)
