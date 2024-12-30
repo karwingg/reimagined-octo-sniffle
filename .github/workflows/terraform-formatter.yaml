@@ -45,14 +45,8 @@ jobs:
           token: ${{ secrets.READ_GITHUB_REPOS_TOKEN }}
           fetch-depth: 0
 
-      - name: Get main branch SHA
-        id: main_sha
-        run: |
-          MAIN_SHA=$(git rev-parse origin/main)
-          echo "main_sha=${MAIN_SHA}" >> $GITHUB_ENV
-
       - name: Fetch Latest Main Branch
-        run: git fetch --prune --unshallow --tags
+        run: git fetch --prune --tags origin main
 
       - name: Configure terraform 
         uses: hashicorp/setup-terraform@v2 
@@ -74,7 +68,14 @@ jobs:
 
           echo "CHECK_STATUS=0" >> $GITHUB_ENV
 
-          for changed_file in ${{ steps.changed-files.outputs.all_changed_files }}; do 
+          TARGET_SHA=${{ steps.pr_data.outputs.sha }}
+          MAIN_SHA=$(git rev-parse origin/main)
+          echo "Comparing $TARGET_SHA with $MAIN_SHA"
+          
+          # Get the list of changed files
+          CHANGED_FILES=$(git diff --name-only $TARGET_SHA $MAIN_SHA)
+
+          for changed_file in $CHANGED_FILES; do 
             echo "Checking terraform fmt on ${changed_file}..."
 
             if [[ $changed_file == *.tf ]]; then 
