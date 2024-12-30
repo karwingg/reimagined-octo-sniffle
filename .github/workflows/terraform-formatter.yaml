@@ -63,7 +63,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           git fetch --prune --tags origin main
-          gh pr update-branch ${{ steps.pr_data.outputs.pr_number }} --rebase
+          gh pr update-branch ${{ steps.pr_data.outputs.pr_number }}
           rm gh_tar
 
       - name: Run terraform fmt
@@ -95,7 +95,7 @@ jobs:
       - uses: stefanzweifel/git-auto-commit-action@v5
         with:
           branch: ${{ steps.pr_data.outputs.branch }}
-          commit_message: 'terraform-fmt actions: linted terraform configuration for branch ${{ steps.pr_data.outputs.branch }}'
+          commit_message: 'actions: linted terraform configuration for branch ${{ steps.pr_data.outputs.branch }}'
           commit_user_name: sea-capital-services-actions
           commit_user_email: sea-capital-services-actions@rytbank.my
           
