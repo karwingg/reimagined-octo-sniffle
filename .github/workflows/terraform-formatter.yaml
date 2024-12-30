@@ -59,7 +59,7 @@ jobs:
 
       - name: Fetch Latest Main Branch
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           git fetch --prune --tags origin main
           gh pr update-branch --rebase
