@@ -46,7 +46,9 @@ jobs:
           fetch-depth: 0
 
       - name: Fetch Latest Main Branch
-        run: git fetch --prune --tags origin main
+        run: |
+          git fetch --prune --tags origin main
+          gh pr update-branch --rebase
 
       - name: Configure terraform 
         uses: hashicorp/setup-terraform@v2 
