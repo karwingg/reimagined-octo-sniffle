@@ -45,19 +45,22 @@ jobs:
           token: ${{ secrets.READ_GITHUB_REPOS_TOKEN }}
           fetch-depth: 0
 
-      - name: Fetch Latest Main Branch
-        run: |
-          git fetch --prune --tags origin main
-          gh pr update-branch --rebase
-
-      - name: Configure terraform 
-        uses: hashicorp/setup-terraform@v2 
+      - uses: hashicorp/setup-terraform@v2 
         with:
           terraform_version: 1.8.1
 
       - uses: actions/setup-node@v4
         with:
           node-version: 21
+
+      - uses: ksivamuthu/actions-setup-gh-cli@3
+        with:
+         version: 2.59.0
+
+      - name: Fetch Latest Main Branch
+        run: |
+          git fetch --prune --tags origin main
+          gh pr update-branch --rebase
 
       - name: Run terraform fmt
         run: | 
