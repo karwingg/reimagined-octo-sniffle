@@ -55,6 +55,7 @@ jobs:
           node-version: 21
 
       - uses: ksivamuthu/actions-setup-gh-cli@v3
+        continue-on-error: true
         with:
          version: 2.59.0
 
