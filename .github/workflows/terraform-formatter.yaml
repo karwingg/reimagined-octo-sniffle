@@ -49,7 +49,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh pr update-branch ${{ github.event.issue.number }}
-          run: rm -f gh_tar
+          rm -f gh_tar
 
       - name: Github API Request
         id: request2
@@ -88,6 +88,7 @@ jobs:
           node-version: 21
 
       - continue-on-error: true
+        run: rm -f gh_tar
 
       - name: Run terraform fmt
         id: terraform_fmt
@@ -116,7 +117,6 @@ jobs:
               fi 
             fi
           done
-          rm -f gh_tar
 
       - uses: stefanzweifel/git-auto-commit-action@v5
         id: auto_commit_action
