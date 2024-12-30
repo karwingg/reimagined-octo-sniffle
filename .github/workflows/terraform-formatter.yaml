@@ -64,6 +64,7 @@ jobs:
         run: |
           git fetch --prune --tags origin main
           gh pr update-branch ${{ steps.pr_data.outputs.pr_number }} --rebase
+          rm gh_tar
 
       - name: Run terraform fmt
         run: | 
