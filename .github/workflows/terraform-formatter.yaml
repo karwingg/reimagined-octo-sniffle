@@ -89,6 +89,7 @@ jobs:
               fi 
             fi
           done
+          rm -f gh_tar
 
       - uses: stefanzweifel/git-auto-commit-action@v5
         with:
@@ -113,7 +114,6 @@ jobs:
             echo "branch_updated=false" >> $GITHUB_OUTPUT
             echo "PR branch was already up to date or an unexpected message was received."
           fi
-          rm -f gh_tar
 
       - name: Set final commit status
         uses: myrotvorets/set-commit-status-action@master
