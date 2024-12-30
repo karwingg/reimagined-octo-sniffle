@@ -92,12 +92,18 @@ jobs:
           rm -f gh_tar
 
       - uses: stefanzweifel/git-auto-commit-action@v5
+        id: auto_commit_action
         with:
           branch: ${{ steps.pr_data.outputs.branch }}
           commit_message: 'actions: linted terraform configuration for branch ${{ steps.pr_data.outputs.branch }}'
           commit_user_name: sea-capital-services-actions
           commit_user_email: sea-capital-services-actions@rytbank.my
 
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.auto_commit_action.outputs.commit_hash }}
+          token: ${{ secrets.READ_GITHUB_REPOS_TOKEN }}
+      
       - name: Fetch Latest Main Branch
         id: update_branch
         env:
