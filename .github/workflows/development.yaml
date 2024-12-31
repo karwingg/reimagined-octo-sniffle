@@ -1,0 +1,27 @@
+name: Development GHA
+
+on:
+  push:
+    branches:
+      - PD-550
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  dev:
+    runs-on: dev-github-runner
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up test environment
+        run: |
+          echo "Setting up test environment"
+
+      - uses: sea-capital-services/github-ytldigital-actions/acr-notification-policy@main
+        with:
+          repo: mydb-sharedacr-nonprod-registry-vpc.ap-southeast-3.cr.aliyuncs.com/data/dagster-code-locations-analytics
+          image: 29b5f9d
+          webhook-url: https://ytldigital.webhook.office.com/webhookb2/88951518-1eb9-4281-b9bf-cbf8ccfa4032@6341e767-9cc7-461f-951e-767bbe3ed5d3/IncomingWebhook/de87e7145f7e4c0ca71ba0eeb47e466d/76c1227b-1bcb-4f23-a074-f29037e43125/V2ontZ9ACiIvtU9e6JSRZnaXgdwQU8KqsfWWU2aTq2m5E1
