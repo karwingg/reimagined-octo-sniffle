@@ -20,7 +20,7 @@ jobs:
         run: |
           echo "Setting up test environment"
 
-      - uses: sea-capital-services/github-ytldigital-actions/acr-notification-policy@main
+      - uses: sea-capital-services/github-ytldigital-actions/acr-notification-policy@PD-550
         with:
           repo: mydb-sharedacr-nonprod-registry-vpc.ap-southeast-3.cr.aliyuncs.com/data/dagster-code-locations-analytics
           image: 29b5f9d
