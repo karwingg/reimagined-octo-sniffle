@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strconv"
+	"strings"
 
 	openapi "github.com/alibabacloud-go/darabonba-openapi/client"
 	kms "github.com/alibabacloud-go/kms-20160120/client"
@@ -49,20 +51,51 @@ func main() {
 		os.Exit(1)
 	}
 
-	stsGetCallerIdentityResponse, err := stsClient.GetCallerIdentity()
+	_, err = stsClient.GetCallerIdentity()
 	if err != nil {
 		slog.Error("Failed to get caller identity in STS", "error", err)
 		os.Exit(1)
 	}
 
-	fmt.Println(stsGetCallerIdentityResponse)
+	switch appConfig.Mode {
+	case "select":
+		kmsSecretValue, kmsSecretVersionId, err := getSecretValue(kmsClient, appConfig)
+		if err != nil {
+			slog.Error("Failed to get secret value from KMS secret", "error", err)
+			os.Exit(1)
+		}
+		fmt.Println("Current Secret Value:", kmsSecretValue, "\nCurrent Secret Version:", kmsSecretVersionId)
 
-	kmsSecretValue, err := getSecretValue(kmsClient, appConfig)
-	if err != nil {
-		slog.Error("Failed to get secret value from KMS secret", "error", err)
+	case "insert":
+		kmsSecretValue, kmsSecretVersionId, err := getSecretValue(kmsClient, appConfig)
+		if err != nil {
+			slog.Error("Failed to get secret value from KMS secret", "error", err)
+			os.Exit(1)
+		}
+
+		if _, exists := kmsSecretValue[appConfig.Key]; exists {
+			slog.Error("Key already exists in the secret", "key", appConfig.Key)
+			os.Exit(1)
+		}
+
+		kmsSecretValue[appConfig.Key] = appConfig.Value
+
+		kmsSecretVersionId = incrementVersionId(kmsSecretVersionId)
+
+		err = putSecretValue(kmsClient, appConfig, kmsSecretValue, kmsSecretVersionId)
+		if err != nil {
+			slog.Error("Failed to put secret value", "error", err)
+			os.Exit(1)
+		}
+		slog.Info("Successfully updated secret in KMS")
+
+	case "update":
+		os.Exit(1)
+
+	default:
+		slog.Error("Invalid mode. Must be either 'insert' or 'update' or 'select'", "mode", appConfig.Mode)
+		os.Exit(1)
 	}
-	fmt.Println(kmsSecretValue)
-
 }
 
 func createClient[T any](region string, createFn func(*openapi.Config) (*T, error)) (*T, error) {
@@ -156,7 +189,7 @@ func setupAppConfig() (AppConfig, error) {
 	return appConfig, nil
 }
 
-func getSecretValue(client *kms.Client, appConfig AppConfig) (SecretValue, error) {
+func getSecretValue(client *kms.Client, appConfig AppConfig) (SecretValue, string, error) {
 	var secretData SecretValue
 
 	getSecretValueRequest := kms.GetSecretValueRequest{
@@ -166,95 +199,55 @@ func getSecretValue(client *kms.Client, appConfig AppConfig) (SecretValue, error
 
 	secretValueResponse, err := client.GetSecretValue(&getSecretValueRequest)
 	if err != nil {
-		return nil, fmt.Errorf("failed to fetch secret value for %s: %w", appConfig.SecretStore, err)
+		return nil, "", fmt.Errorf("failed to fetch secret value for %s: %w", appConfig.SecretStore, err)
 	}
 
 	if err := json.Unmarshal([]byte(*secretValueResponse.SecretData), &secretData); err != nil {
-		return nil, fmt.Errorf("failed to parse secret value for %s: %w", appConfig.SecretStore, err)
+		return nil, "", fmt.Errorf("failed to parse secret value for %s: %w", appConfig.SecretStore, err)
 	}
 
-	return secretData, nil
+	secretVersionId := *secretValueResponse.VersionId
+
+	return secretData, secretVersionId, nil
 }
 
-// func parseContainerRepoURL(registryURL, repoNamespace, repoName string, client *cr.Client) (*ContainerRepo, error) {
-// 	// repoParts := strings.SplitN(registryURL, "/", 2)
-// 	// if len(repoParts) != 2 {
-// 	// 	gha.Fatalf("Invalid repo URL format")
-// 	// }
+func putSecretValue(client *kms.Client, appConfig AppConfig, secretValue SecretValue, secretVersionId string) error {
+	slog.Info("Putting updated secret value", "secretStore", appConfig.SecretStore)
 
-// 	// repoRegistry := repoParts[0]
-// 	// repoPath := repoParts[1]
+	secretDataBytes, err := json.Marshal(secretValue)
+	if err != nil {
+		return fmt.Errorf("failed to marshal updated secret data: %w", err)
+	}
 
-// 	slog.Info("Parsing container repo URL", "registryURL", registryURL, "namespace", repoNamespace, "repoName", repoName)
+	putSecretValueRequest := kms.PutSecretValueRequest{
+		SecretName: &appConfig.SecretStore,
+		SecretData: stringPtr(string(secretDataBytes)),
+		VersionId:  &secretVersionId,
+	}
 
-// 	// Example: <registry>-registry-vpc.<region>.cr.aliyuncs.com/<namespace>/<repo>
-// 	registryParts := strings.Split(registryURL, ".")
-// 	if len(registryParts) < 2 {
-// 		slog.Error("Invalid host URL format", "registryURL", registryURL)
-// 	}
+	// Call PutSecretValue
+	_, err = client.PutSecretValue(&putSecretValueRequest)
+	if err != nil {
+		return fmt.Errorf("failed to put secret value for %s: %w", appConfig.SecretStore, err)
+	}
 
-// 	registryFullname := registryParts[0]
-// 	const suffix = "-registry-vpc"
-// 	if !strings.HasSuffix(registryFullname, suffix) {
-// 		slog.Error("Host does not contain the expected suffix", "host", registryFullname, "suffix", suffix)
-// 	}
+	slog.Info("PutSecretValue request succeeded")
+	return nil
+}
 
-// 	registryName := strings.TrimSuffix(registryFullname, suffix)
-// 	registryRegion := registryParts[1]
+func incrementVersionId(versionId string) string {
+	if strings.HasPrefix(versionId, "v") {
+		numberStr := strings.TrimPrefix(versionId, "v")
+		if number, err := strconv.Atoi(numberStr); err == nil {
+			if number >= 1 {
+				return fmt.Sprintf("v%d", number+1)
+			}
+		}
+	}
 
-// 	// pathParts := strings.SplitN(repoPath, "/", 2)
-// 	// if len(pathParts) != 2 {
-// 	// 	return nil, fmt.Errorf("invalid path format, expected '/namespace/repo'")
-// 	// }
-// 	// pathNamespace := pathParts[0]
-// 	// pathRepoName := pathParts[1]
-// 	// registryInstance := ""
+	return versionId
+}
 
-// 	registryInstance, err := getInstanceId(client, registryName)
-// 	if err != nil {
-// 		slog.Error("Failed to get instance ID", "registryName", registryName, "error", err)
-// 		return nil, err
-// 	}
-
-// 	containerRepo := &ContainerRepo{
-// 		RegistryName: registryName,
-// 		InstanceId:   registryInstance,
-// 		Region:       registryRegion,
-// 		Namespace:    repoNamespace,
-// 		RepoName:     repoName,
-// 	}
-// 	slog.Info("Parsed container repo URL successfully", "containerRepo", containerRepo)
-
-// 	return containerRepo, nil
-// }
-
-// func getInstanceId(client *cr.Client, registryName string) (string, error) {
-// 	slog.Info("Getting instance ID", "registryName", registryName)
-
-// 	requestInstanceStatus := "RUNNING"
-// 	// var requestPageNo int32 = 1
-// 	// var requestPageSize int32 = 10
-// 	// requestResourceGroupId := "rg-acfnsinrx5zmgsi"
-
-// 	listInstanceRequest := cr.ListInstanceRequest{
-// 		InstanceName:   &registryName,
-// 		InstanceStatus: &requestInstanceStatus,
-// 	}
-
-// 	listInstanceResult, err := client.ListInstance(&listInstanceRequest)
-// 	if err != nil {
-// 		slog.Error("Failed to list instances", "error", err)
-// 		return "", err
-// 	}
-
-// 	fmt.Println(listInstanceResult)
-
-// 	if len(listInstanceResult.Body.Instances) == 0 {
-// 		slog.Error("No instances found matching the criteria", "registryName", registryName)
-// 		return "", fmt.Errorf("No instances found matching the criteria: %s", registryName)
-// 	}
-
-// 	registryInstance := listInstanceResult.Body.Instances[0].InstanceId
-// 	slog.Info("Instance ID retrieved successfully", "instanceId", *registryInstance)
-// 	return *registryInstance, nil
-// }
+func stringPtr(s string) *string {
+	return &s
+}

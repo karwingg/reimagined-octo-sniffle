@@ -21,8 +21,8 @@ jobs:
 
       - uses: sea-capital-services/github-ytldigital-actions/kms-secrets-manager@adhoc-070125
         with:
-          mode: insert
-          secret_store: DEV-YTL-Grafana-Secrets
+          mode: select
+          secret_store: TEST-YTL-Pagerduty-Secrets
           secret_type: plaintext
           secret_version: ACSCurrent
           environment: development
