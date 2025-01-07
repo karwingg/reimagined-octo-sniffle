@@ -1,0 +1,51 @@
+name: Debug GHA
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - v*
+    branches:
+      - main
+      - adhoc-070125
+
+jobs:
+  dev:
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: dev-github-runner
+    environment: development
+    steps:
+      - name: Request OIDC Token
+        run: |
+          echo "Requesting OIDC token..."
+          OIDC_TOKEN=$(curl -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=actions.github.com")
+          echo "$OIDC_TOKEN" > oidc_token.txt
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ${{ secrets.ACTIONS_ID_TOKEN_REQUEST_URL }}
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ${{ secrets.ACTIONS_ID_TOKEN_REQUEST_TOKEN }}
+
+      - name: Decode OIDC Token
+        run: |
+          TOKEN=$(cat oidc_token.txt)
+          HEADER=$(echo $TOKEN | cut -d '.' -f1 | base64 -d | jq .)
+          PAYLOAD=$(echo $TOKEN | cut -d '.' -f2 | base64 -d | jq .)
+          echo "Header: $HEADER"
+          echo "Payload: $PAYLOAD"
+
+      - uses: aliyun/setup-aliyun-cli-action@v1
+
+      - uses: aliyun/configure-aliyun-credentials-action@v1
+        continue-on-error: true
+        with:
+          role-to-assume: 'acs:ram::5065094485164873:role/acr-notification-policy-role'
+          oidc-provider-arn: 'acs:ram::5065094485164873:oidc-provider/sea-capital-services-github-oidc'
+          audience: 'actions.github.com'
+
+      - run: aliyun sts GetCallerIdentity --region ap-southeast-3
+
+      # - uses: sea-capital-services/github-ytldigital-actions/acr-notification-policy@adhoc-070125
+
+

@@ -1,26 +1,31 @@
 name: Development GHA
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - adhoc-070125
-      - PD-550
-      - main
-
-permissions:
-  contents: write
-  id-token: write
 
 jobs:
   dev:
+    permissions:
+      contents: read
+      id-token: write
     runs-on: dev-github-runner
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: aliyun/configure-aliyun-credentials-action@v1
+        with:
+          role-to-assume: 'acs:ram::5065094485164873:role/acr-notification-policy-role'
+          oidc-provider-arn: 'acs:ram::5065094485164873:oidc-provider/sea-capital-services-github-oidc'
+          audience: 'actions.github.com'
 
-      - name: Set up test environment
-        run: |
-          echo "Setting up test environment"
+      - uses: sea-capital-services/github-ytldigital-actions/kms-secrets-manager@adhoc-070125
+        with:
+          mode: insert
+          secret_store: DEV-YTL-Grafana-Secrets
+          secret_type: plaintext
+          secret_version: ACSCurrent
+          environment: development
+          region: ap-southeast-3
 
-      - uses: sea-capital-services/github-ytldigital-actions/acr-notification-policy@adhoc-070125
 
