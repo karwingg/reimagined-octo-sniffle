@@ -151,14 +151,6 @@ func setupAppConfig() (AppConfig, error) {
 		slog.Error("Missing required composite actions input: secret_version")
 		os.Exit(1)
 	}
-	if appConfig.Key == "" {
-		slog.Error("Missing required composite actions input: key")
-		os.Exit(1)
-	}
-	if appConfig.Value == "" {
-		slog.Error("Missing required composite actions input: value")
-		os.Exit(1)
-	}
 
 	slog.Info("Application configuration set successfully", "config", appConfig)
 	return appConfig, nil
