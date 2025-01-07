@@ -1,0 +1,35 @@
+name: "KMS Secrets Manager"
+description: "Self-service tool to input secret values into KMS secrets manager"
+
+inputs:
+  mode:
+    description: "Valid values are insert, update, select"
+    required: true
+    default: insert
+  secret_store:
+    description: ""
+    required: true
+  secret_type:
+    description: ""
+    required: true
+  secret_version:
+    description: ""
+    required: true
+    default: ACSCurrent
+  key:
+    description: ""
+    required: true
+  value:
+    description: ""
+    required: true
+  environment:
+    description: ""  
+    required: true
+  region:
+    description: ""
+    required: true
+    default: ap-southeast-3
+
+runs:
+  using: docker
+  image: Dockerfile
