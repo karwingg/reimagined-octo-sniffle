@@ -223,7 +223,7 @@ func setupAppConfig() (AppConfig, error) {
 		os.Exit(1)
 	}
 
-	slog.Info("Application configuration set successfully", "config", appConfig)
+	slog.Debug("Application configuration set successfully")
 	return appConfig, nil
 }
 
