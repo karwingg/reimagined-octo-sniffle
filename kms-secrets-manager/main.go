@@ -77,7 +77,11 @@ func main() {
 			slog.Error("Failed to get secret value from KMS secret", "error", err)
 			os.Exit(1)
 		}
-		fmt.Println("Current Secret Value:", kmsSecretValue, "\nCurrent Secret Version:", kmsSecretVersionId)
+		result := fmt.Sprintf("Current Secret Value: %v\nCurrent Secret Version: %v", kmsSecretValue, kmsSecretVersionId)
+		fmt.Println(result)
+		//
+		gha.AddMask(result)
+		fmt.Println(result)
 
 	case "insert":
 		kmsSecretValue, kmsSecretVersionId, err := sm.GetSecretValue(appConfig)
