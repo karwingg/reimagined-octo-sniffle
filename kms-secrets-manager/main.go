@@ -8,12 +8,10 @@ import (
 	"strconv"
 	"strings"
 
-	openapi "github.com/alibabacloud-go/darabonba-openapi/client"
 	kms "github.com/alibabacloud-go/kms-20160120/client"
-	sts "github.com/alibabacloud-go/sts-20150401/client"
 	rpc "github.com/alibabacloud-go/tea-rpc/client"
-	"github.com/aliyun/credentials-go/credentials"
 	credential "github.com/aliyun/credentials-go/credentials"
+	"github.com/google/uuid"
 	gha "github.com/sethvargo/go-githubactions"
 )
 
@@ -30,6 +28,15 @@ type AppConfig struct {
 
 type SecretValue map[string]interface{}
 
+type SecretManager interface {
+	GetSecretValue(appConfig AppConfig) (SecretValue, string, error)
+	PutSecretValue(appConfig AppConfig, secretValue SecretValue, secretVersionId string) error
+}
+
+type KMSSecretManager struct {
+	client *kms.Client
+}
+
 func main() {
 	slog.Info("Starting main function")
 
@@ -45,21 +52,27 @@ func main() {
 		os.Exit(1)
 	}
 
-	stsClient, err := createSTSClient(appConfig.Region)
-	if err != nil {
-		slog.Error("Failed to create Container Registry client", "error", err)
-		os.Exit(1)
-	}
+	// stsClient, err := createSTSClient(appConfig.Region)
+	// if err != nil {
+	// 	slog.Error("Failed to create Container Registry client", "error", err)
+	// 	os.Exit(1)
+	// }
 
-	_, err = stsClient.GetCallerIdentity()
-	if err != nil {
-		slog.Error("Failed to get caller identity in STS", "error", err)
-		os.Exit(1)
-	}
+	// _, err = stsClient.GetCallerIdentity()
+	// if err != nil {
+	// 	slog.Error("Failed to get caller identity in STS", "error", err)
+	// 	os.Exit(1)
+	// }
+
+	sm := &KMSSecretManager{client: kmsClient}
 
 	switch appConfig.Mode {
 	case "select":
-		kmsSecretValue, kmsSecretVersionId, err := getSecretValue(kmsClient, appConfig)
+		// if appConfig.Mode == "select" {
+		// 	slog.Error("Select mode is prohibited on this version of program")
+		// 	os.Exit(1)
+		// }
+		kmsSecretValue, kmsSecretVersionId, err := sm.GetSecretValue(appConfig)
 		if err != nil {
 			slog.Error("Failed to get secret value from KMS secret", "error", err)
 			os.Exit(1)
@@ -67,22 +80,21 @@ func main() {
 		fmt.Println("Current Secret Value:", kmsSecretValue, "\nCurrent Secret Version:", kmsSecretVersionId)
 
 	case "insert":
-		kmsSecretValue, kmsSecretVersionId, err := getSecretValue(kmsClient, appConfig)
+		kmsSecretValue, kmsSecretVersionId, err := sm.GetSecretValue(appConfig)
 		if err != nil {
 			slog.Error("Failed to get secret value from KMS secret", "error", err)
 			os.Exit(1)
 		}
 
-		if _, exists := kmsSecretValue[appConfig.Key]; exists {
+		if keyExistsInMap(kmsSecretValue, appConfig.Key) {
 			slog.Error("Key already exists in the secret", "key", appConfig.Key)
 			os.Exit(1)
 		}
 
 		kmsSecretValue[appConfig.Key] = appConfig.Value
-
 		kmsSecretVersionId = incrementVersionId(kmsSecretVersionId)
 
-		err = putSecretValue(kmsClient, appConfig, kmsSecretValue, kmsSecretVersionId)
+		err = sm.PutSecretValue(appConfig, kmsSecretValue, kmsSecretVersionId)
 		if err != nil {
 			slog.Error("Failed to put secret value", "error", err)
 			os.Exit(1)
@@ -90,7 +102,26 @@ func main() {
 		slog.Info("Successfully updated secret in KMS")
 
 	case "update":
-		os.Exit(1)
+		kmsSecretValue, kmsSecretVersionId, err := sm.GetSecretValue(appConfig)
+		if err != nil {
+			slog.Error("Failed to get secret value from KMS secret", "error", err)
+			os.Exit(1)
+		}
+
+		if !keyExistsInMap(kmsSecretValue, appConfig.Key) {
+			slog.Error("Key does not exist in the secret", "key", appConfig.Key)
+			os.Exit(1)
+		}
+
+		kmsSecretValue[appConfig.Key] = appConfig.Value
+		kmsSecretVersionId = incrementVersionId(kmsSecretVersionId)
+
+		err = sm.PutSecretValue(appConfig, kmsSecretValue, kmsSecretVersionId)
+		if err != nil {
+			slog.Error("Failed to put secret value", "error", err)
+			os.Exit(1)
+		}
+		slog.Info("Successfully updated secret in KMS")
 
 	default:
 		slog.Error("Invalid mode. Must be either 'insert' or 'update' or 'select'", "mode", appConfig.Mode)
@@ -98,31 +129,31 @@ func main() {
 	}
 }
 
-func createClient[T any](region string, createFn func(*openapi.Config) (*T, error)) (*T, error) {
-	slog.Info("Creating client", "region", region)
+// func createClient[T any](region string, createFn func(*openapi.Config) (*T, error)) (*T, error) {
+// 	slog.Info("Creating client", "region", region)
 
-	cred, err := credentials.NewCredential(nil)
-	if err != nil {
-		return nil, err
-	}
+// 	cred, err := credentials.NewCredential(nil)
+// 	if err != nil {
+// 		return nil, err
+// 	}
 
-	client, err := createFn(&openapi.Config{
-		RegionId:   &region,
-		Credential: cred,
-	})
-	if err != nil {
-		return nil, err
-	}
+// 	client, err := createFn(&openapi.Config{
+// 		RegionId:   &region,
+// 		Credential: cred,
+// 	})
+// 	if err != nil {
+// 		return nil, err
+// 	}
 
-	slog.Info("Client created successfully")
-	return client, nil
-}
+// 	slog.Info("Client created successfully")
+// 	return client, nil
+// }
 
-func createSTSClient(region string) (*sts.Client, error) {
-	return createClient(region, func(config *openapi.Config) (*sts.Client, error) {
-		return sts.NewClient(config)
-	})
-}
+// func createSTSClient(region string) (*sts.Client, error) {
+// 	return createClient(region, func(config *openapi.Config) (*sts.Client, error) {
+// 		return sts.NewClient(config)
+// 	})
+// }
 
 func createKMSClient(region string) (*kms.Client, error) {
 	slog.Info("Creating KMS client", "region", region)
@@ -160,6 +191,9 @@ func setupAppConfig() (AppConfig, error) {
 	appConfig.Key = gha.GetInput("key")
 	appConfig.Value = gha.GetInput("value")
 
+	gha.AddMask(appConfig.Key)
+	gha.AddMask(appConfig.Value)
+
 	if appConfig.Environment == "" {
 		slog.Error("Missing required composite actions input: environment")
 		os.Exit(1)
@@ -189,7 +223,7 @@ func setupAppConfig() (AppConfig, error) {
 	return appConfig, nil
 }
 
-func getSecretValue(client *kms.Client, appConfig AppConfig) (SecretValue, string, error) {
+func (sm *KMSSecretManager) GetSecretValue(appConfig AppConfig) (SecretValue, string, error) {
 	var secretData SecretValue
 
 	getSecretValueRequest := kms.GetSecretValueRequest{
@@ -197,7 +231,7 @@ func getSecretValue(client *kms.Client, appConfig AppConfig) (SecretValue, strin
 		VersionStage: &appConfig.SecretVersion,
 	}
 
-	secretValueResponse, err := client.GetSecretValue(&getSecretValueRequest)
+	secretValueResponse, err := sm.client.GetSecretValue(&getSecretValueRequest)
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to fetch secret value for %s: %w", appConfig.SecretStore, err)
 	}
@@ -211,7 +245,7 @@ func getSecretValue(client *kms.Client, appConfig AppConfig) (SecretValue, strin
 	return secretData, secretVersionId, nil
 }
 
-func putSecretValue(client *kms.Client, appConfig AppConfig, secretValue SecretValue, secretVersionId string) error {
+func (sm *KMSSecretManager) PutSecretValue(appConfig AppConfig, secretValue SecretValue, secretVersionId string) error {
 	slog.Info("Putting updated secret value", "secretStore", appConfig.SecretStore)
 
 	secretDataBytes, err := json.Marshal(secretValue)
@@ -225,14 +259,18 @@ func putSecretValue(client *kms.Client, appConfig AppConfig, secretValue SecretV
 		VersionId:  &secretVersionId,
 	}
 
-	// Call PutSecretValue
-	_, err = client.PutSecretValue(&putSecretValueRequest)
+	_, err = sm.client.PutSecretValue(&putSecretValueRequest)
 	if err != nil {
 		return fmt.Errorf("failed to put secret value for %s: %w", appConfig.SecretStore, err)
 	}
 
 	slog.Info("PutSecretValue request succeeded")
 	return nil
+}
+
+func keyExistsInMap(secretMap SecretValue, key string) bool {
+	_, exists := secretMap[key]
+	return exists
 }
 
 func incrementVersionId(versionId string) string {
@@ -244,8 +282,7 @@ func incrementVersionId(versionId string) string {
 			}
 		}
 	}
-
-	return versionId
+	return uuid.NewString()
 }
 
 func stringPtr(s string) *string {

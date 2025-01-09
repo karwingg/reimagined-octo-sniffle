@@ -12,6 +12,7 @@ inputs:
   secret_type:
     description: ""
     required: true
+    default: plaintext
   secret_version:
     description: ""
     required: true
