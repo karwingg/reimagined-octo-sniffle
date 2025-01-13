@@ -94,8 +94,10 @@ func main() {
 			slog.Error("Key already exists in the secret", "key", appConfig.Key)
 			os.Exit(1)
 		}
+		slog.Info("Key does not exist in secret map")
 
 		kmsSecretValue[appConfig.Key] = appConfig.Value
+		slog.Info("Incrementing Version ID", "versionId", kmsSecretVersionId)
 		kmsSecretVersionId = incrementVersionId(kmsSecretVersionId)
 
 		err = sm.PutSecretValue(appConfig, kmsSecretValue, kmsSecretVersionId)
@@ -116,8 +118,10 @@ func main() {
 			slog.Error("Key does not exist in the secret", "key", appConfig.Key)
 			os.Exit(1)
 		}
+		slog.Info("Key exists in secret map")
 
 		kmsSecretValue[appConfig.Key] = appConfig.Value
+		slog.Info("Incrementing Version ID", "versionId", kmsSecretVersionId)
 		kmsSecretVersionId = incrementVersionId(kmsSecretVersionId)
 
 		err = sm.PutSecretValue(appConfig, kmsSecretValue, kmsSecretVersionId)
@@ -273,11 +277,13 @@ func (sm *KMSSecretManager) PutSecretValue(appConfig AppConfig, secretValue Secr
 }
 
 func keyExistsInMap(secretMap SecretValue, key string) bool {
+	slog.Debug("Checking against the secretValueMapKey with input: ", "inputMapKey", key)
 	_, exists := secretMap[key]
 	return exists
 }
 
 func incrementVersionId(versionId string) string {
+	slog.Debug("Incrementing against versionID found in secretVersionId", "versionId", versionId)
 	if strings.HasPrefix(versionId, "v") {
 		numberStr := strings.TrimPrefix(versionId, "v")
 		if number, err := strconv.Atoi(numberStr); err == nil {
