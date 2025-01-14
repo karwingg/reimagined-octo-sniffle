@@ -21,7 +21,7 @@ jobs:
 
       - uses: sea-capital-services/github-ytldigital-actions/kms-secrets-manager@adhoc-070125
         with:
-          mode: insert
+          mode: select
           secret_store: TEST-YTL-Pagerduty-Secrets
           secret_type: plaintext
           secret_version: ACSCurrent
@@ -29,5 +29,3 @@ jobs:
           region: ap-southeast-3
           key: test
           value: 2144pm
-
-
