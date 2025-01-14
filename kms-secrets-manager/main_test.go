@@ -158,47 +158,88 @@ func TestUpdatePutSecretValueForExistingKey(t *testing.T) {
 }
 
 func TestInsertShouldPutSecretValueForNonExistingKey(t *testing.T) {
-	// Arrange
-	mockSM := &FakeSecretManager{}
-	mockSM.setMockData(
-		SecretValue{"existingKey": "value1"},
-		"v5",
-	)
-
-	appConfig := AppConfig{
-		Key:   "newKey",
-		Value: "newValue",
+	tests := []struct {
+		name            string
+		initialData     SecretValue
+		initialVersion  string
+		appConfig       AppConfig
+		expectedValue   string
+		expectedVersion string
+		expectedExists  bool
+	}{
+		{
+			name: "Update existing key",
+			initialData: SecretValue{
+				"existingKey": "oldValue",
+			},
+			initialVersion: "v1",
+			appConfig: AppConfig{
+				Key:   "existingKey",
+				Value: "newValue",
+			},
+			expectedValue:   "newValue",
+			expectedVersion: "v2", // Assuming incrementVersionId increments to v2
+			expectedExists:  true,
+		},
+		{
+			name: "Add new key",
+			initialData: SecretValue{
+				"anotherKey": "anotherValue",
+			},
+			initialVersion: "v2",
+			appConfig: AppConfig{
+				Key:   "newKey",
+				Value: "newValue",
+			},
+			expectedValue:   "newValue",
+			expectedVersion: "v3",
+			expectedExists:  false,
+		},
+		{
+			name: "Update json value",
+			initialData: SecretValue{
+				"existingKey": "false_data",
+			},
+			initialVersion: "v5",
+			appConfig: AppConfig{
+				Key:   "existingKey",
+				Value: "{\"org.apache.kafka.common.security.scram.ScramLoginModule\":{\"username\":\"moneythor-appuser\",\"password\":\"18a3810-44-5504-a3\"}}",
+			},
+			expectedValue:   "{\"org.apache.kafka.common.security.scram.ScramLoginModule\":{\"username\":\"moneythor-appuser\",\"password\":\"18a3810-44-5504-a3\"}}",
+			expectedVersion: "v6",
+			expectedExists:  true,
+		},
 	}
 
-	// Act
-	// Simulate logic used in `case "insert"`.
-	secretValue, versionId, err := mockSM.GetSecretValue(appConfig)
-	if err != nil {
-		t.Fatalf("unexpected error getting secret value: %v", err)
-	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			mockSM := &FakeSecretManager{}
+			mockSM.setMockData(tt.initialData, tt.initialVersion)
 
-	// Key doesn't exist => insert
-	if keyExistsInMap(secretValue, appConfig.Key) {
-		t.Fatalf("did not expect key %q to exist, but it does", appConfig.Key)
-	}
+			// Act
+			secretValue, versionId, err := mockSM.GetSecretValue(tt.appConfig)
+			if err != nil {
+				t.Fatalf("unexpected error getting secret value: %v", err)
+			}
+			exists := keyExistsInMap(secretValue, tt.appConfig.Key)
+			versionId = incrementVersionId(versionId)
+			secretValue[tt.appConfig.Key] = tt.appConfig.Value
+			err = mockSM.PutSecretValue(tt.appConfig, secretValue, versionId)
+			if err != nil {
+				t.Fatalf("unexpected error putting secret value: %v", err)
+			}
 
-	secretValue[appConfig.Key] = appConfig.Value
-
-	// increment version
-	versionId = incrementVersionId(versionId)
-
-	err = mockSM.PutSecretValue(appConfig, secretValue, versionId)
-	if err != nil {
-		t.Fatalf("unexpected error putting secret value: %v", err)
-	}
-
-	// Assert
-	gotValue, ok := mockSM.mockStore["newKey"]
-	if !ok {
-		t.Fatalf("expected key %q to exist in secretValue map, but it did not", "newKey")
-	}
-	if gotValue != "newValue" {
-		t.Errorf("expected value to be %q, got %q", "newValue", gotValue)
+			// Assert
+			assert := assert.New(t)
+			value, ok := mockSM.mockStore[tt.appConfig.Key]
+			if !ok {
+				t.Fatalf("expected key %q to exist in secretValue map, but it did not", "existingKey")
+			}
+			assert.Equal(value, tt.expectedValue, "expected value to be %q, got %q", tt.expectedValue, value)
+			assert.Equal(versionId, tt.expectedVersion, "expected versionId to be incremented from %q, but it was not", tt.expectedVersion)
+			assert.Equal(exists, tt.expectedExists, "expected key to exist in the test")
+		})
 	}
 }
 
