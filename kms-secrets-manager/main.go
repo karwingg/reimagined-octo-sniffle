@@ -173,8 +173,10 @@ func createKMSClient(region string) (*kms.Client, error) {
 		return nil, err
 	}
 
+	endpoint := fmt.Sprintf("kms.%v.aliyuncs.com", region)
+
 	config.SetCredential(cred).
-		SetEndpoint("kms.ap-southeast-3.aliyuncs.com")
+		SetEndpoint(endpoint)
 
 	client, err := kms.NewClient(config)
 	if err != nil {
