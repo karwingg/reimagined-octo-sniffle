@@ -157,7 +157,7 @@ func TestUpdatePutSecretValueForExistingKey(t *testing.T) {
 	}
 }
 
-func TestInsertShouldPutSecretValueForNonExistingKey(t *testing.T) {
+func TestInsertPutSecretValueForNonExistingKey(t *testing.T) {
 	tests := []struct {
 		name            string
 		initialData     SecretValue
@@ -203,9 +203,9 @@ func TestInsertShouldPutSecretValueForNonExistingKey(t *testing.T) {
 			initialVersion: "v5",
 			appConfig: AppConfig{
 				Key:   "existingKey",
-				Value: "{\"org.apache.kafka.common.security.scram.ScramLoginModule\":{\"username\":\"moneythor-appuser\",\"password\":\"18a3810-44-5504-a3\"}}",
+				Value: "{\"org.apache.kafka.common.security.scram.ScramLoginModule\":{\"username\":\"moneythor-appuser\",\"password\":\"1-44-5504-a3\"}}",
 			},
-			expectedValue:   "{\"org.apache.kafka.common.security.scram.ScramLoginModule\":{\"username\":\"moneythor-appuser\",\"password\":\"18a3810-44-5504-a3\"}}",
+			expectedValue:   "{\"org.apache.kafka.common.security.scram.ScramLoginModule\":{\"username\":\"moneythor-appuser\",\"password\":\"1-44-5504-a3\"}}",
 			expectedVersion: "v6",
 			expectedExists:  true,
 		},
@@ -239,6 +239,111 @@ func TestInsertShouldPutSecretValueForNonExistingKey(t *testing.T) {
 			assert.Equal(value, tt.expectedValue, "expected value to be %q, got %q", tt.expectedValue, value)
 			assert.Equal(versionId, tt.expectedVersion, "expected versionId to be incremented from %q, but it was not", tt.expectedVersion)
 			assert.Equal(exists, tt.expectedExists, "expected key to exist in the test")
+		})
+	}
+}
+
+func TestBatchPutSecretValueForJsonChunk(t *testing.T) {
+	tests := []struct {
+		name            string
+		initialData     SecretValue
+		initialVersion  string
+		appConfig       AppConfig
+		expectedValue   string
+		expectedVersion string
+		expectedExists  bool
+	}{
+		{
+			name: "Update existing batch secret",
+			initialData: SecretValue{
+				"key1": "oldValue1",
+				"key2": "oldValue2",
+			},
+			initialVersion: "v5",
+			appConfig: AppConfig{
+				Batch: `{"batchKey1": "newValue1", "batchKey2": "newValue2"}`,
+			},
+			expectedValue:   `{"batchKey1": "newValue1", "batchKey2": "newValue2"}`,
+			expectedVersion: "v6",
+			expectedExists:  true,
+		},
+		{
+			name:           "Add new keys in batch",
+			initialData:    SecretValue{},
+			initialVersion: "v2",
+			appConfig: AppConfig{
+				Batch: `{
+  "DATASOURCE_USERNAME": "appuser",
+  "DATASOURCE_PASSWORD": "P@$$w234",
+  "DATASOURCE_PORT": "5432",
+  "DATASOURCE_NAME": "transaction-api",
+  "KAFKA_BASIC_AUTH_USERNAME": "read-only-user",
+  "KAFKA_BASIC_AUTH_PASSWORD": "read-y-user-",
+  "KAFKA_SASL_JAAS_CONFIG": "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"transaction-appuser\" password=\"transaction-taZb1s\";",
+  "KAFKA_SSL_TRUSTSTORE_PASSWORD": "KafkaOnsClient",
+  "spring.ssl.bundle.jks.internal.keystore.password": "LniOB@v"
+}`,
+			},
+			expectedValue:   `{"DATASOURCE_USERNAME":"appuser","DATASOURCE_PASSWORD":"P@$$w234","DATASOURCE_PORT":"5432","DATASOURCE_NAME":"transaction-api","KAFKA_BASIC_AUTH_USERNAME":"read-only-user","KAFKA_BASIC_AUTH_PASSWORD":"read-y-user-","KAFKA_SASL_JAAS_CONFIG":"org.apache.kafka.common.security.scram.ScramLoginModule required username=\"transaction-appuser\" password=\"transaction-taZb1s\";","KAFKA_SSL_TRUSTSTORE_PASSWORD":"KafkaOnsClient","spring.ssl.bundle.jks.internal.keystore.password":"LniOB@v"}`,
+			expectedVersion: "v3",
+			expectedExists:  false,
+		},
+		{
+			name:           "Add new keys in batch",
+			initialData:    SecretValue{},
+			initialVersion: "v6",
+			appConfig: AppConfig{
+				Batch: `{
+  "DATASOURCE_PORT": "5432",
+  "DATASOURCE_NAME": "transaction-api",
+  "KAFKA_BASIC_AUTH_USERNAME": "read-only-user",
+  "KAFKA_BASIC_AUTH_PASSWORD": "read-y-user-",
+  "KAFKA_SSL_TRUSTSTORE_PASSWORD": "KafkaOnsClient",
+  "spring.ssl.bundle.jks.internal.keystore.password": "LniOB@v"
+}`,
+			},
+			expectedValue:   `{"DATASOURCE_PORT":"5432","DATASOURCE_NAME":"transaction-api","KAFKA_BASIC_AUTH_USERNAME":"read-only-user","KAFKA_BASIC_AUTH_PASSWORD":"read-y-user-","KAFKA_SSL_TRUSTSTORE_PASSWORD":"KafkaOnsClient","spring.ssl.bundle.jks.internal.keystore.password":"LniOB@v"}`,
+			expectedVersion: "v7",
+			expectedExists:  false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			mockSM := &FakeSecretManager{}
+			mockSM.setMockData(tt.initialData, tt.initialVersion)
+
+			// Act
+			var kmsSecretValue SecretValue
+			err := json.Unmarshal([]byte(tt.appConfig.Batch), &kmsSecretValue)
+			if err != nil {
+				t.Fatalf("unexpected error unmarshaling batch input: %v", err)
+			}
+
+			_, versionId, err := mockSM.GetSecretValue(tt.appConfig)
+			if err != nil {
+				t.Fatalf("unexpected error getting secret value: %v", err)
+			}
+			versionId = incrementVersionId(versionId)
+
+			err = mockSM.PutSecretValue(tt.appConfig, kmsSecretValue, versionId)
+			if err != nil {
+				t.Fatalf("unexpected error putting secret value: %v", err)
+			}
+
+			// Assert
+			assert := assert.New(t)
+			actualJSON, err := json.Marshal(mockSM.mockStore)
+			if err != nil {
+				t.Fatalf("failed to marshal actual map to JSON: %v", err)
+			}
+			assert.JSONEq(tt.expectedValue, string(actualJSON),
+				"expected JSON does not match actual JSON")
+
+			// 2. Compare version
+			assert.Equal(tt.expectedVersion, versionId,
+				"expected versionId to be %q, got %q", tt.expectedVersion, versionId)
 		})
 	}
 }
