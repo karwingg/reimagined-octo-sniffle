@@ -23,6 +23,9 @@ inputs:
   value:
     description: ""
     required: true
+  batch:
+    description: ""
+    required: true
   environment:
     description: ""  
     required: true

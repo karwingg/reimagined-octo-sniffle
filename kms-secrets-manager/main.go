@@ -24,6 +24,7 @@ type AppConfig struct {
 	SecretVersion string
 	Key           string
 	Value         string
+	Batch         string
 }
 
 type SecretValue map[string]interface{}
@@ -130,6 +131,56 @@ func main() {
 		}
 		slog.Info("Successfully updated secret in KMS")
 
+	case "delete":
+		kmsSecretValue, kmsSecretVersionId, err := sm.GetSecretValue(appConfig)
+		if err != nil {
+			slog.Error("Failed to get secret value from KMS secret", "error", err)
+			os.Exit(1)
+		}
+
+		if !keyExistsInMap(kmsSecretValue, appConfig.Key) {
+			slog.Error("Key does not exist in the secret", "key", appConfig.Key)
+			os.Exit(1)
+		}
+		slog.Info("Key exists in secret map")
+
+		delete(kmsSecretValue, appConfig.Key)
+		slog.Info("Key removed from secret map", "key", appConfig.Key)
+
+		slog.Info("Incrementing Version ID", "versionId", kmsSecretVersionId)
+		kmsSecretVersionId = incrementVersionId(kmsSecretVersionId)
+
+		err = sm.PutSecretValue(appConfig, kmsSecretValue, kmsSecretVersionId)
+		if err != nil {
+			slog.Error("Failed to put secret value", "error", err)
+			os.Exit(1)
+		}
+		slog.Info("Successfully updated secret in KMS")
+
+	case "batch":
+		_, kmsSecretVersionId, err := sm.GetSecretValue(appConfig)
+		if err != nil {
+			slog.Error("Failed to get secret value from KMS secret", "error", err)
+			os.Exit(1)
+		}
+
+		slog.Info("Incrementing Version ID", "versionId", kmsSecretVersionId)
+		kmsSecretVersionId = incrementVersionId(kmsSecretVersionId)
+
+		var kmsSecretValue SecretValue
+		err = json.Unmarshal([]byte(appConfig.Batch), &kmsSecretValue)
+		if err != nil {
+			slog.Error("Failed to parse batch input", "error", err)
+			os.Exit(1)
+		}
+
+		err = sm.PutSecretValue(appConfig, kmsSecretValue, kmsSecretVersionId)
+		if err != nil {
+			slog.Error("Failed to put batch secret value", "error", err)
+			os.Exit(1)
+		}
+		slog.Info("Successfully updated batch secret in KMS")
+
 	default:
 		slog.Error("Invalid mode. Must be either 'insert' or 'update' or 'select'", "mode", appConfig.Mode)
 		os.Exit(1)
@@ -199,9 +250,11 @@ func setupAppConfig() (AppConfig, error) {
 	appConfig.SecretVersion = gha.GetInput("secret_version")
 	appConfig.Key = gha.GetInput("key")
 	appConfig.Value = gha.GetInput("value")
+	appConfig.Batch = gha.GetInput("batch")
 
-	gha.AddMask(appConfig.Key)
+	// gha.AddMask(appConfig.Key)
 	gha.AddMask(appConfig.Value)
+	gha.AddMask(appConfig.Batch)
 
 	if appConfig.Environment == "" {
 		slog.Error("Missing required composite actions input: environment")
