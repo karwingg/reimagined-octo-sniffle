@@ -298,12 +298,16 @@ func (sm *KMSSecretManager) GetSecretValue(appConfig AppConfig) (SecretValue, st
 		return nil, "", fmt.Errorf("failed to fetch secret value for %s: %w", appConfig.SecretStore, err)
 	}
 
-	if err := json.Unmarshal([]byte(*secretValueResponse.SecretData), &secretData); err != nil {
-		return nil, "", fmt.Errorf("failed to parse secret value for %s: %w", appConfig.SecretStore, err)
+	if secretValueResponse.SecretData == nil || len(*secretValueResponse.SecretData) == 0 || *secretValueResponse.SecretData == "Secret data" {
+		slog.Info("Secret data is empty, initializing an empty secret map")
+		secretData = make(SecretValue)
+	} else {
+		if err := json.Unmarshal([]byte(*secretValueResponse.SecretData), &secretData); err != nil {
+			return nil, "", fmt.Errorf("failed to parse secret value for %s: %w", appConfig.SecretStore, err)
+		}
 	}
 
 	secretVersionId := *secretValueResponse.VersionId
-
 	return secretData, secretVersionId, nil
 }
 
