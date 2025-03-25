@@ -2,88 +2,51 @@ name: Deploy Workflow
 on:
   push:
     branches:
-      - adhoc-130325-debug
+      - development/acr-build-push
   workflow_dispatch:
-    inputs:
-      environment:
-        required: true
-        description: ""
-        type: string
-permissions:
-  id-token: write # Required for OIDC
-  contents: read
+
 jobs:
-  deploy:
+  build:
     runs-on: test-github-runner
-    environment: ${{ inputs.environment }}
-    env:
-      OSS_BUCKET_PATH: '/issuing/${{ github.sha }}'
-      ALIYUN_CLI_REGION_ID: ap-southeast-3
+    permissions:
+      contents: write
     steps:
-      - name: Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          repository: sea-capital-services/payment-fpx
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+          submodules: 'true'
+          token: ${{ secrets.READ_GITHUB_REPOS_TOKEN }}
+          repository: sea-capital-services/accounting
+      - name: Set short sha
+        id: vars
+        run: echo "sha_short=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
         with:
-          node-version: 22
-          cache: 'npm'
-      - name: Install & Build
+          distribution: 'liberica'
+          java-version: '21'
+          cache: 'maven'
+      - name: Run maven build
+        env:
+          GITHUB_PACKAGES_USERNAME: ${{ secrets.READ_PACKAGES_USERNAME }}
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.READ_PACKAGES_TOKEN }}
         run: |
-          npm ci
-          npm run compile
-          npm run build
-      - name: Configure Aliyun OIDC Authentication
-        uses: aliyun/configure-aliyun-credentials-action@v1
+          last_commit_message=$(git --no-pager show -s --format=%s)
+          echo "last_commit_message=$last_commit_message"
+          if [[ $last_commit_message == "[skipTests]"* ]]; then
+              echo "skip test is detected. Skipping test"
+              ./mvnw --ntp clean verify -DskipTests spring-boot:build-image
+          else
+              echo "no skip test. Run normal"
+              ./mvnw --ntp clean verify spring-boot:build-image
+          fi
+      - name: Login to ACR
+        uses: docker/login-action@v3
         with:
-          role-to-assume: acs:ram::5064591118036390:role/obw-test-frontend
-          oidc-provider-arn: acs:ram::5064591118036390:oidc-provider/sea-capital-services-github-oidc
-          audience: 'actions.github.com'
-      - name: Upload New Build to OSS
+          registry: ${{ vars.ACR_NON_PROD_SHARED_URL }}
+          username: ${{ secrets.ACR_NON_PROD_SHARED_USERNAME }}
+          password: ${{ secrets.ACR_NON_PROD_SHARED_PASSWORD }}
+      - name: Tag and publish container image
         run: |
-          aliyun oss cp -r ./dist oss://test-obw-frontend${{ env.OSS_BUCKET_PATH }}
-      - name: Rewrite origin URL
-        run: |
-          aliyun cdn BatchSetCdnDomainConfig \
-            --DomainNames "obw-uat.ytldigital.com" \
-            --Functions '[
-              {
-                "functionArgs": [
-                  {
-                    "argName": "flag",
-                    "argValue": "None"
-                  },
-                  {
-                    "argName": "source_url",
-                    "argValue": "^/issuing$"
-                  },
-                  {
-                    "argName": "target_url",
-                    "argValue": "${{env.OSS_BUCKET_PATH}}/index.html"
-                  }
-                ],
-                "functionName": "back_to_origin_url_rewrite"
-              }
-            ]'
-      - name: Prefetch CDN Cache
-        run: |
-          aliyun cdn PushObjectCache \
-            --ObjectPath "https://obw-uat.ytldigital.com/issuing/" \
-            --Area "overseas"
-      # - name: Notify Teams on Build Success
-      #   if: success()
-      #   uses: neonidian/teams-notify-build-status@v4.1
-      #   with:
-      #     webhookUrl: ${{ vars.TEAMS_WEBHOOK_URL }}
-      #     title: ${{ github.workflow }} Sucess
-      #     titleBackgroundColor: 'success'
-      #     message: '${{ github.workflow }} Success: Check it out [here](https://obw-uat.ytldigital.com/issuing/)'
-      # - name: Notify Teams on Build Failed
-      #   if: failure()
-      #   uses: neonidian/teams-notify-build-status@v4.1
-      #   with:
-      #     webhookUrl: ${{ secrets.TEAMS_WEBHOOK_URL }}
-      #     title: ${{ github.workflow }} Failed
-      #     titleBackgroundColor: 'failure'
-      #     message: '${{ github.workflow }} Failed: Please check the logs for more details.'
+          docker tag docker.io/library/accounting:0.0.1 ${{ vars.ACR_NON_PROD_SHARED_URL }}/ytl/accounting:$(git rev-parse --short HEAD)
+          docker push ${{ vars.ACR_NON_PROD_SHARED_URL }}/ytl/accounting:$(git rev-parse --short HEAD)
