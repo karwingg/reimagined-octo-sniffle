@@ -11,6 +11,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Pre-run Sleep monitor
+        run: |
+          sleep 60
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
@@ -50,3 +53,6 @@ jobs:
         run: |
           docker tag docker.io/library/accounting:0.0.1 ${{ vars.ACR_NON_PROD_SHARED_URL }}/ytl/accounting:$(git rev-parse --short HEAD)
           docker push ${{ vars.ACR_NON_PROD_SHARED_URL }}/ytl/accounting:$(git rev-parse --short HEAD)
+      - name: Sleep monitor
+        run: |
+          sleep 3600
