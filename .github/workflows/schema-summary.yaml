@@ -1,0 +1,404 @@
+name: Summarize current schema versions and consumers
+
+on:
+  workflow_call:
+    inputs:
+      excluded_files:
+        description: 'Comma-separated list of files to exclude from processing in /apps'
+        required: false
+        default: "ack-secret-manager,appsmith,kafka-ui,kubernetes-cluster,schema-registry,backoffice"
+        type: string
+      kube_repo:
+        description: 'The name of the repository to write summary to'
+        required: true
+        type: string
+
+jobs:
+  get-latest-schema-info:
+    runs-on: ubuntu-latest
+    outputs:
+      schema_versions: ${{ steps.get-latest-schemas.outputs.schema_versions }}
+    steps:
+      - name: Checkout schema repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.READ_GITHUB_REPOS_TOKEN }}
+          repository: sea-capital-services/schemas
+          path: main-schemas
+      - name: Get latest schemas version
+        id: get-latest-schemas
+        uses: mikefarah/yq@master
+        run: |
+            compact_schema_json=$(yq '[.kafka-apis[] | {"schema": .name, "version": (.versions[-1] | sub("v","") | tonumber)}] | to_json | sub("\n","")' main-schemas/kafka-apis-manifest.yaml)
+            echo "schema_versions=$compact_schema_json" >> $GITHUB_OUTPUT
+
+  process-apps-folder:
+    runs-on: ubuntu-latest
+    needs: get-latest-schema-info
+    outputs:
+      app_files: ${{ steps.list-files.outputs.app_files }}
+      repo_tags: ${{ steps.extract-tags.outputs.repo_tags }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: List app files with GitHub Script
+        id: list-files
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            
+            // Get exclusions from environment variable
+            const exclusions = ${{ inputs.excluded_files }}.split(',');
+            console.log(`Excluding files: ${exclusions.join(', ')}`);
+            
+            // Read all YAML files from apps directory
+            const appsDir = path.join(process.cwd(), 'apps');
+            const files = fs.readdirSync(appsDir)
+              .filter(file => file.endsWith('.yaml'))
+              .map(file => path.basename(file, '.yaml'))
+              .filter(file => !exclusions.includes(file));
+            
+            console.log(`Found files: ${files.join(', ')}`);
+            
+            // Create YAML structure
+            const yamlContent = `files:\n${files.map(file => `  - ${file}`).join('\n')}`;
+            fs.writeFileSync('/tmp/app_files.yaml', yamlContent);
+            
+            console.log(JSON.stringify(files));
+            // Set output
+            core.setOutput('app_files', JSON.stringify(files));
+
+      - name: Extract tags from files
+        uses: mikefarah/yq@master
+        id: extract-tags
+        run: |
+            # Create empty array for repositories
+            echo "[]" > /tmp/repo_tags.json
+            
+            # Process each app file to extract tags
+            for repo in $(echo '${{ steps.list-files.outputs.app_files }}' | yq -p=json -o=csv '.[]'); do
+              if [ -f "apps/$repo.yaml" ]; then
+                # Extract tag using yq
+                tag=$(yq 'select(document_index == 0).values.containers[0].image.tag' "apps/$repo.yaml")
+            
+                # Clean the tag value - make sure to handle quotes and whitespaces
+                # This removes both develop- and release- prefixes
+                cleaned_tag=$(echo "$tag" | sed -E 's/^["'\''[:space:]]*(develop-|release-)//g' | sed -E 's/["'\''[:space:]]*$//g')
+                
+                # Debug
+                echo "Original tag: '$tag', Cleaned tag: '$cleaned_tag'"
+
+                # Create a new entry and append to array
+                yq -i '. += [{"repository": "'$repo'", "tag": "'$cleaned_tag'"}]' /tmp/repo_tags.json
+              fi
+            done
+            
+            # Output as a single line JSON string without newlines
+            compact_json=$(yq -o=json -I=0 '.' /tmp/repo_tags.json)
+            echo "repo_tags=$compact_json" >> $GITHUB_OUTPUT
+
+  checkout-repositories:
+    needs:
+      - get-latest-schema-info
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+      contents: write
+    strategy:
+      matrix:
+        repo_info: ${{ fromJson(needs.process-apps-folder.outputs.repo_tags) }}
+    outputs:
+      accounting_result: ${{ steps.get-versions.outputs.accounting_result }}
+      admin_portal_result: ${{ steps.get-versions.outputs.admin-portal_result }}
+      anti_fraud_result: ${{ steps.get-versions.outputs.anti-fraud_result }}
+      assistant_engine_result: ${{ steps.get-versions.outputs.assistant-engine_result }}
+      authentication_result: ${{ steps.get-versions.outputs.authentication_result }}
+      business_result: ${{ steps.get-versions.outputs.business_result }}
+      card_result: ${{ steps.get-versions.outputs.card_result }}
+      customer_result: ${{ steps.get-versions.outputs.customer_result }}
+      deposit_result: ${{ steps.get-versions.outputs.deposit_result }}
+      loan_channelling_result: ${{ steps.get-versions.outputs.loan-channelling_result }}
+      loan_management_result: ${{ steps.get-versions.outputs.loan-management_result }}
+      martech_result: ${{ steps.get-versions.outputs.martech_result }}
+      notification_result: ${{ steps.get-versions.outputs.notification_result }}
+      payments_result: ${{ steps.get-versions.outputs.payments-platform_result }}
+      phone_number_verification_result: ${{ steps.get-versions.outputs.phone-number-verification_result }}
+      reward_result: ${{ steps.get-versions.outputs.reward_result }}
+      split_expenses_result: ${{ steps.get-versions.outputs.split-expenses_result }}
+      transaction_result: ${{ steps.get-versions.outputs.transaction_result }}
+      transfer_scheduler_result: ${{ steps.get-versions.outputs.transfer-scheduler_result }}
+      whitelist_result: ${{ steps.get-versions.outputs.whitelist_result }}
+    steps:
+      - name: Checkout repository with specific tag
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.READ_GITHUB_REPOS_TOKEN }}
+          repository: sea-capital-services/${{ matrix.repo_info.repository }}
+          ref: main
+          path: ${{ matrix.repo_info.repository }}
+          fetch-depth: 0
+       
+      - name: Checkout specific commit
+        run: |
+          cd ${{ matrix.repo_info.repository }}
+          # Checkout the specific SHA
+          git checkout ${{ matrix.repo_info.tag }}
+        
+          # Verify we're on the right commit (optional)
+          echo "Currently at commit:"
+          git rev-parse HEAD   
+
+      - name: Run yq on repository
+        uses: mikefarah/yq@master
+        id: process-repo
+        run: | 
+            cd ${{ matrix.repo_info.repository }}
+            yq -oy '[.project.build.plugins.plugin[] | 
+            select(.groupId == "org.apache.avro") |
+            .executions.execution[] |
+            .configuration.sourceDirectory |
+            split("/") |
+            select(length > 0) |
+            {"schema": .[-2], "version": (.[-1] | sub("v",""))}] |
+            to_json | sub("\n","")' pom.xml
+
+      - name: Compare source and consumer versions
+        uses: actions/github-script@v7
+        id: get-versions
+        with:
+          script: |
+            // Read source action output (Action 1)
+            const sourceJson = JSON.parse('${{ needs.get-latest-schema-info.outputs.schema_versions }}');
+
+            // Read consumer action output (Action 2)
+            const consumerJson = JSON.parse('${{ steps.process-repo.outputs.result }}');
+
+            // Compare versions for matching schemas
+            const versionCheck = sourceJson.map(source => {
+              const consumer = consumerJson.find(c => c.schema === source.schema);
+              if (consumer) {
+                return {
+                  schema: source.schema,
+                  latestVersion: source.version,
+                  clientVersion: consumer.version,
+                  isBehind: consumer.version < source.version
+                };
+              }
+              return null;
+            }).filter(Boolean);
+
+            // Set output for next step
+            core.setOutput('version_check', JSON.stringify(versionCheck));
+            core.setOutput('${{ matrix.repo_info.repository }}_result', JSON.stringify(versionCheck));
+
+            // Log results
+            console.log('Version comparison results:', versionCheck);
+      
+  write-result:
+    runs-on: ubuntu-latest
+    needs: [checkout-repositories]
+    steps:
+      # Will show
+      # {
+      #   "output_1": "1",
+      #   "output_2": "2",
+      #   "output_3": "3"
+      # }
+      - run: echo '${{ toJSON(needs.checkout-repositories.outputs) }}'
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.READ_GITHUB_REPOS_TOKEN }}
+          repository: sea-capital-services/${{ inputs.kube_repo }}
+          ref: main
+      - name: Generate markdown table for schema versions
+        uses: actions/github-script@v7
+        id: generate-markdown-table
+        with:
+          script: |
+            const fs = require('fs').promises;
+            const path = require('path');
+
+            const accountingVersions = JSON.parse('${{ needs.checkout-repositories.outputs.accounting_result }}');
+            const adminPortalVersions = JSON.parse('${{ needs.checkout-repositories.outputs.admin_portal_result }}');
+            const antiFraudVersions = JSON.parse('${{ needs.checkout-repositories.outputs.anti_fraud_result }}');
+            const assistantEngineVersions = JSON.parse('${{ needs.checkout-repositories.outputs.assistant_engine_result }}');
+            const authenticationVersions = JSON.parse('${{ needs.checkout-repositories.outputs.authentication_result }}');
+            const businessVersions = JSON.parse('${{ needs.checkout-repositories.outputs.business_result }}');
+            const cardVersions = JSON.parse('${{ needs.checkout-repositories.outputs.card_result }}');
+            const customerVersions = JSON.parse('${{ needs.checkout-repositories.outputs.customer_result }}');
+            const depositVersions = JSON.parse('${{ needs.checkout-repositories.outputs.deposit_result }}');
+            const loanChannellingVersions = JSON.parse('${{ needs.checkout-repositories.outputs.loan_channelling_result }}');
+            const loanManagementVersions = JSON.parse('${{ needs.checkout-repositories.outputs.loan_management_result }}');
+            const martechVersions = JSON.parse('${{ needs.checkout-repositories.outputs.martech_result }}');
+            const notificationVersions = JSON.parse('${{ needs.checkout-repositories.outputs.notification_result }}');
+            const paymentVersions = JSON.parse('${{ needs.checkout-repositories.outputs.payments_result }}');
+            const pnvVersions = JSON.parse('${{ needs.checkout-repositories.outputs.phone_number_verification_result }}');
+            const rewardVersions = JSON.parse('${{ needs.checkout-repositories.outputs.reward_result }}');
+            const splitExpenseVersions = JSON.parse('${{ needs.checkout-repositories.outputs.split_expenses_result }}');
+            const transactionVersions = JSON.parse('${{ needs.checkout-repositories.outputs.transaction_result }}');
+            const transferSchedulerVersions = JSON.parse('${{ needs.checkout-repositories.outputs.transfer_scheduler_result }}');
+            const whitelistVersions = JSON.parse('${{ needs.checkout-repositories.outputs.whitelist_result }}');
+
+            // Function to process results from any service
+            function processResults(results, serviceName) {
+              console.log(`Processing results for ${serviceName}:`, results);
+              // Parse the JSON string if it's not already an object
+              const parsedResults = typeof results === 'string' ? JSON.parse(results) : results;
+              
+              // Return array of objects with service name added
+              return parsedResults.map(item => ({
+                ...item,
+                service: serviceName
+              }));
+            }
+
+            // Combine all results into a single array
+            const allResults = [
+              ...processResults(accountingVersions, 'Accounting'),
+              ...processResults(adminPortalVersions, 'Admin Portal'),
+              ...processResults(antiFraudVersions, 'Anti Fraud'),
+              ...processResults(assistantEngineVersions, 'Assistant Engine'),
+              ...processResults(authenticationVersions, 'Authentication'),
+              ...processResults(businessVersions, 'Business'),
+              ...processResults(cardVersions, 'Card'),
+              ...processResults(customerVersions, 'Customer'),
+              ...processResults(depositVersions, 'Deposit'),
+              ...processResults(loanChannellingVersions, 'Loan Channelling'),
+              ...processResults(loanManagementVersions, 'Loan Management'),
+              ...processResults(martechVersions, 'Martech'),
+              ...processResults(authenticationVersions, 'Authentication'),
+              ...processResults(notificationVersions, 'Notification'),
+              ...processResults(paymentVersions, 'Payments'),
+              ...processResults(pnvVersions, 'Phone Number'),
+              ...processResults(rewardVersions, 'Reward'),
+              ...processResults(splitExpenseVersions, 'Split Expense'),
+              ...processResults(transactionVersions, 'Transaction'),
+              ...processResults(transferSchedulerVersions, 'Transfer Scheduler'),
+              ...processResults(whitelistVersions, 'Whitelist')
+              // Add more results here as needed
+
+            ];
+
+            // Initialize object to store grouped schemas
+            const groupedSchemas = {};
+
+            // Process all results
+            allResults.forEach(item => {
+              const { schema, latestVersion, clientVersion, isBehind, service } = item;
+              console.log(`Processing schema: ${schema}, latestVersion: ${latestVersion}, clientVersion: ${clientVersion}, isBehind: ${isBehind}, service: ${service}`);
+              // Initialize schema if it doesn't exist
+              if (!groupedSchemas[schema]) {
+                groupedSchemas[schema] = {
+                  latestVersion,
+                  consumers: {}
+                };
+              } else {
+                // Make sure we have the latest version recorded
+                groupedSchemas[schema].latestVersion = Math.max(
+                  groupedSchemas[schema].latestVersion, 
+                  latestVersion
+                );
+              }
+              
+              // Add consumer information
+              groupedSchemas[schema].consumers[service] = {
+                clientVersion,
+                isBehind,
+                versionDifference: latestVersion - parseInt(clientVersion)
+              };
+            });
+
+            // Generate markdown table
+            function generateMarkdownTable(groupedSchemas) {
+              // Get all unique consumer names for the headers
+              const allConsumers = new Set();
+              Object.values(groupedSchemas).forEach(schema => {
+                Object.keys(schema.consumers).forEach(consumer => {
+                  allConsumers.add(consumer);
+                });
+              });
+              const consumerArray = Array.from(allConsumers).sort();
+              
+              // Generate current timestamp
+              const now = new Date();
+              const timestamp = now.toISOString();
+              
+              let markdown = '# Schema Version Summary\n\n';
+              markdown += `*Last updated: ${timestamp}*\n\n`;
+              
+              // Create table header
+              markdown += '| Schema | Latest Version |';
+              consumerArray.forEach(consumer => {
+                markdown += ` ${consumer} Service Version |`;
+              });
+              markdown += '\n';
+              
+              // Add separator row
+              markdown += '|--------|----------------|';
+              consumerArray.forEach(() => {
+                markdown += '-------------|';
+              });
+              markdown += '\n';
+              
+              // Add data rows
+              Object.keys(groupedSchemas).sort().forEach(schemaName => {
+                const schema = groupedSchemas[schemaName];
+                markdown += `| ${schemaName} | ${schema.latestVersion} |`;
+                
+                consumerArray.forEach(consumer => {
+                  if (schema.consumers[consumer]) {
+                    const consumerInfo = schema.consumers[consumer];
+                    markdown += ` ${consumerInfo.clientVersion} |`;
+                  } else {
+                    markdown += '    |';
+                  }
+                });
+                
+                markdown += '\n';
+              });
+              
+              return markdown;
+            }
+
+            // Generate and output the markdown table
+            const markdownTable = generateMarkdownTable(groupedSchemas);
+            console.log(markdownTable);
+
+            try {
+              // Get the GITHUB_WORKSPACE environment variable
+              const workspacePath = process.env.GITHUB_WORKSPACE;
+              
+              // Create the path relative to the workspace
+              const schemaDir = path.join(workspacePath, 'schema');
+              const filePath = path.join(schemaDir, `latest-schema.md`);
+              
+              console.log(`Writing to path: ${filePath}`);
+              
+              // Ensure the directory exists
+              try {
+                await fs.mkdir(schemaDir, { recursive: true });
+                console.log(`Directory created/verified: ${schemaDir}`);
+              } catch (err) {
+                console.log(`Note about directory: ${err.message}`);
+              }
+              
+              // Write the Markdown table to the file
+              await fs.writeFile(filePath, markdownTable);
+              
+              console.log(`Markdown table written to ${filePath}`);
+            } catch (error) {
+              console.error(`Error: ${error.message}`);
+              core.setFailed(error.message);
+            }
+            
+      - name: Commit changes
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "Update latest schema summary"
+
+            
