@@ -28,7 +28,8 @@ jobs:
       - name: Get latest schemas version
         id: get-latest-schemas
         uses: mikefarah/yq@master
-        run: |
+        with:
+          cmd: |
             compact_schema_json=$(yq '[.kafka-apis[] | {"schema": .name, "version": (.versions[-1] | sub("v","") | tonumber)}] | to_json | sub("\n","")' main-schemas/kafka-apis-manifest.yaml)
             echo "schema_versions=$compact_schema_json" >> $GITHUB_OUTPUT
 
@@ -75,7 +76,8 @@ jobs:
       - name: Extract tags from files
         uses: mikefarah/yq@master
         id: extract-tags
-        run: |
+        with:
+          cmd: |
             # Create empty array for repositories
             echo "[]" > /tmp/repo_tags.json
             
@@ -154,7 +156,8 @@ jobs:
       - name: Run yq on repository
         uses: mikefarah/yq@master
         id: process-repo
-        run: | 
+        with:
+          cmd: |
             cd ${{ matrix.repo_info.repository }}
             yq -oy '[.project.build.plugins.plugin[] | 
             select(.groupId == "org.apache.avro") |
