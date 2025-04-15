@@ -226,26 +226,41 @@ jobs:
             const fs = require('fs').promises;
             const path = require('path');
 
-            const accountingVersions = JSON.parse('${{ needs.checkout-repositories.outputs.accounting_result }}');
-            const adminPortalVersions = JSON.parse('${{ needs.checkout-repositories.outputs.admin_portal_result }}');
-            const antiFraudVersions = JSON.parse('${{ needs.checkout-repositories.outputs.anti_fraud_result }}');
-            const assistantEngineVersions = JSON.parse('${{ needs.checkout-repositories.outputs.assistant_engine_result }}');
-            const authenticationVersions = JSON.parse('${{ needs.checkout-repositories.outputs.authentication_result }}');
-            const businessVersions = JSON.parse('${{ needs.checkout-repositories.outputs.business_result }}');
-            const cardVersions = JSON.parse('${{ needs.checkout-repositories.outputs.card_result }}');
-            const customerVersions = JSON.parse('${{ needs.checkout-repositories.outputs.customer_result }}');
-            const depositVersions = JSON.parse('${{ needs.checkout-repositories.outputs.deposit_result }}');
-            const loanChannellingVersions = JSON.parse('${{ needs.checkout-repositories.outputs.loan_channelling_result }}');
-            const loanManagementVersions = JSON.parse('${{ needs.checkout-repositories.outputs.loan_management_result }}');
-            const martechVersions = JSON.parse('${{ needs.checkout-repositories.outputs.martech_result }}');
-            const notificationVersions = JSON.parse('${{ needs.checkout-repositories.outputs.notification_result }}');
-            const paymentVersions = JSON.parse('${{ needs.checkout-repositories.outputs.payments_result }}');
-            const pnvVersions = JSON.parse('${{ needs.checkout-repositories.outputs.phone_number_verification_result }}');
-            const rewardVersions = JSON.parse('${{ needs.checkout-repositories.outputs.reward_result }}');
-            const splitExpenseVersions = JSON.parse('${{ needs.checkout-repositories.outputs.split_expenses_result }}');
-            const transactionVersions = JSON.parse('${{ needs.checkout-repositories.outputs.transaction_result }}');
-            const transferSchedulerVersions = JSON.parse('${{ needs.checkout-repositories.outputs.transfer_scheduler_result }}');
-            const whitelistVersions = JSON.parse('${{ needs.checkout-repositories.outputs.whitelist_result }}');
+            // Parse outputs with default to empty array if empty or invalid
+            function safeParseOutput(outputString) {
+              if (!outputString || outputString === 'null' || outputString === 'undefined') {
+                return [];
+              }
+              
+              try {
+                const parsed = JSON.parse(outputString);
+                return Array.isArray(parsed) ? parsed : [];
+              } catch (e) {
+                console.log(`Error parsing output: ${e.message}`);
+                return [];
+              }
+            }
+
+            const accountingVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.accounting_result }}');
+            const adminPortalVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.admin_portal_result }}');
+            const antiFraudVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.anti_fraud_result }}');
+            const assistantEngineVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.assistant_engine_result }}');
+            const authenticationVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.authentication_result }}');
+            const businessVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.business_result }}');
+            const cardVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.card_result }}');
+            const customerVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.customer_result }}');
+            const depositVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.deposit_result }}');
+            const loanChannellingVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.loan_channelling_result }}');
+            const loanManagementVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.loan_management_result }}');
+            const martechVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.martech_result }}');
+            const notificationVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.notification_result }}');
+            const paymentVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.payments_result }}');
+            const pnvVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.phone_number_verification_result }}');
+            const rewardVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.reward_result }}');
+            const splitExpenseVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.split_expenses_result }}');
+            const transactionVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.transaction_result }}');
+            const transferSchedulerVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.transfer_scheduler_result }}');
+            const whitelistVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.whitelist_result }}');
 
             // Function to process results from any service
             function processResults(results, serviceName) {
