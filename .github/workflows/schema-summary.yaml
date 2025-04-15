@@ -105,6 +105,7 @@ jobs:
 
   checkout-repositories:
     needs:
+      - process-apps-folder
       - get-latest-schema-info
     runs-on: ubuntu-latest
     permissions:
