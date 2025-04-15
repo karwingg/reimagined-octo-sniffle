@@ -356,7 +356,9 @@ jobs:
                 consumerArray.forEach(consumer => {
                   if (schema.consumers[consumer]) {
                     const consumerInfo = schema.consumers[consumer];
-                    markdown += ` ${consumerInfo.clientVersion} |`;
+                    // Add warning indicator if behind
+                    const warningIndicator = consumerInfo.isBehind ? ' ❗' : '';
+                    markdown += ` ${consumerInfo.clientVersion}${warningIndicator} |`;
                   } else {
                     markdown += '    |';
                   }
