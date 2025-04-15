@@ -106,7 +106,6 @@ jobs:
       - get-latest-schema-info
     runs-on: ubuntu-latest
     permissions:
-      pull-requests: write
       contents: write
     strategy:
       matrix:
