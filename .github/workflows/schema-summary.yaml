@@ -53,7 +53,7 @@ jobs:
             const path = require('path');
             
             // Get exclusions from environment variable
-            const exclusions = ${{ inputs.excluded_files }}.split(',');
+            const exclusions = '${{ inputs.excluded_files }}'.split(',');
             console.log(`Excluding files: ${exclusions.join(', ')}`);
             
             // Read all YAML files from apps directory
