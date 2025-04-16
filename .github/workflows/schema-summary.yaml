@@ -43,7 +43,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        repository: sea-capital-services/${{ inputs.kube_repo }}
+        with:
+          token: ${{ secrets.READ_GITHUB_REPOS_TOKEN }}
+          repository: sea-capital-services/${{ inputs.kube_repo }}
 
       - name: List app files with GitHub Script
         id: list-files
