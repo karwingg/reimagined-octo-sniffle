@@ -120,6 +120,7 @@ jobs:
       accounting_result: ${{ steps.get-versions.outputs.accounting_result }}
       admin_portal_result: ${{ steps.get-versions.outputs.admin-portal_result }}
       anti_fraud_result: ${{ steps.get-versions.outputs.anti-fraud_result }}
+      anti_money_laundering_result: ${{ steps.get-versions.outputs.anti-money-laundering_result }}
       assistant_engine_result: ${{ steps.get-versions.outputs.assistant-engine_result }}
       authentication_result: ${{ steps.get-versions.outputs.authentication_result }}
       business_result: ${{ steps.get-versions.outputs.business_result }}
@@ -247,6 +248,7 @@ jobs:
             const accountingVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.accounting_result }}');
             const adminPortalVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.admin_portal_result }}');
             const antiFraudVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.anti_fraud_result }}');
+            const antiMoneyLaunderingVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.anti_money_laundering_result }}');
             const assistantEngineVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.assistant_engine_result }}');
             const authenticationVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.authentication_result }}');
             const businessVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.business_result }}');
@@ -283,6 +285,7 @@ jobs:
               ...processResults(accountingVersions, 'Accounting'),
               ...processResults(adminPortalVersions, 'Admin Portal'),
               ...processResults(antiFraudVersions, 'Anti Fraud'),
+              ...processResults(antiMoneyLaunderingVersions, 'Anti Money Laundering'),
               ...processResults(assistantEngineVersions, 'Assistant Engine'),
               ...processResults(authenticationVersions, 'Authentication'),
               ...processResults(businessVersions, 'Business'),
