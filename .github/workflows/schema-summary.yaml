@@ -88,7 +88,8 @@ jobs:
             for repo in $(echo '${{ steps.list-files.outputs.app_files }}' | yq -p=json -o=csv '.[]'); do
               if [ -f "apps/$repo.yaml" ]; then
                 # Extract tag using yq
-                tag=$(yq 'select(document_index == 0).values.containers[0].image.tag' "apps/$repo.yaml")
+                # document index == 1 due to first index is commonEnv
+                tag=$(yq 'select(document_index == 1).values.containers[0].image.tag' "apps/$repo.yaml")
             
                 # Clean the tag value - make sure to handle quotes and whitespaces
                 # This removes both develop- and release- prefixes
