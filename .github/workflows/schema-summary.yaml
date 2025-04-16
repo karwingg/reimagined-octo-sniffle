@@ -385,9 +385,162 @@ jobs:
               return markdown;
             }
 
+            function generateServiceConsumerDetails(groupedSchemas) {
+              let markdown = '## Schema Consumer Details\n\n';
+              
+              // Get all unique consumers
+              const allConsumers = new Set();
+              Object.values(groupedSchemas).forEach(schema => {
+                Object.keys(schema.consumers).forEach(consumer => {
+                  allConsumers.add(consumer);
+                });
+              });
+              
+              // Sort consumers alphabetically
+              const sortedConsumers = Array.from(allConsumers).sort();
+              
+              // For each service, list all schemas they consume
+              for (const consumer of sortedConsumers) {
+                // Gather all schemas consumed by this service
+                const consumedSchemas = [];
+                
+                for (const schemaName of Object.keys(groupedSchemas)) {
+                  const schema = groupedSchemas[schemaName];
+                  if (schema.consumers[consumer]) {
+                    consumedSchemas.push({
+                      schema: schemaName,
+                      latestVersion: schema.latestVersion,
+                      currentVersion: schema.consumers[consumer].clientVersion
+                    });
+                  }
+                }
+                
+                // Only create sections for services that have schemas
+                if (consumedSchemas.length > 0) {
+                  markdown += `### ${consumer} Service\n\n`;
+                  markdown += `**Consumes ${consumedSchemas.length} schemas:**\n\n`;
+                  
+                  // Create a simple table showing which schemas this service consumes
+                  markdown += '| Schema | Current Version |\n';
+                  markdown += '|--------|----------------|\n';
+                  
+                  // Sort alphabetically by schema name
+                  consumedSchemas.sort((a, b) => a.schema.localeCompare(b.schema));
+                  
+                  for (const info of consumedSchemas) {
+                    markdown += `| ${info.schema} | v${info.currentVersion} |\n`;
+                  }
+                  
+                  markdown += '\n';
+                }
+              }
+              
+              return markdown;
+            }
+
+            function generateServiceDetails(groupedSchemas) {
+              let markdown = '## Service Consumer Details\n\n';
+              
+              // Get all unique consumers
+              const allConsumers = new Set();
+              Object.values(groupedSchemas).forEach(schema => {
+                Object.keys(schema.consumers).forEach(consumer => {
+                  allConsumers.add(consumer);
+                });
+              });
+              
+              // Sort consumers alphabetically
+              const sortedConsumers = Array.from(allConsumers).sort();
+              
+              // For each service, list all schemas they consume and highlight the ones they're behind on
+              for (const consumer of sortedConsumers) {
+                // Gather all schemas consumed by this service
+                const consumedSchemas = [];
+                let hasBehindSchemas = false;
+                
+                for (const schemaName of Object.keys(groupedSchemas)) {
+                  const schema = groupedSchemas[schemaName];
+                  if (schema.consumers[consumer]) {
+                    const consumerInfo = schema.consumers[consumer];
+                    consumedSchemas.push({
+                      schema: schemaName,
+                      latestVersion: schema.latestVersion,
+                      currentVersion: consumerInfo.clientVersion,
+                      isBehind: consumerInfo.isBehind,
+                      versionDifference: consumerInfo.versionDifference || 0
+                    });
+                    
+                    if (consumerInfo.isBehind) {
+                      hasBehindSchemas = true;
+                    }
+                  }
+                }
+                
+                // Only create sections for services that have schemas
+                if (consumedSchemas.length > 0) {
+                  // Count how many are behind
+                  const behindCount = consumedSchemas.filter(s => s.isBehind).length;
+                  
+                  // Create a status indicator
+                  let statusEmoji = "🟢"; // All up to date
+                  if (behindCount === consumedSchemas.length) {
+                    statusEmoji = "🔴"; // All behind
+                  } else if (behindCount > 0) {
+                    statusEmoji = "🟠"; // Some behind
+                  }
+                  
+                  markdown += `### ${statusEmoji} ${consumer} Service\n\n`;
+                  
+                  if (behindCount > 0) {
+                    markdown += `**Status**: ${behindCount} of ${consumedSchemas.length} schemas need updates\n\n`;
+                  } else {
+                    markdown += `**Status**: All schemas up to date\n\n`;
+                  }
+                  
+                  // Create a table for all consumed schemas, highlighting the ones behind
+                  markdown += '| Schema | Current Version | Latest Version | Status |\n';
+                  markdown += '|--------|----------------|----------------|--------|\n';
+                  
+                  // Sort by status (behind first) then by schema name
+                  consumedSchemas.sort((a, b) => {
+                    if (a.isBehind !== b.isBehind) {
+                      return a.isBehind ? -1 : 1; // Behind schemas first
+                    }
+                    return a.schema.localeCompare(b.schema); // Then alphabetically
+                  });
+                  
+                  for (const info of consumedSchemas) {
+                    let statusCell = "";
+                    
+                    if (info.isBehind) {
+                      // Create status indicator based on how far behind
+                      if (info.versionDifference > 3) {
+                        statusCell = "🔴 Critically behind";
+                      } else if (info.versionDifference > 1) {
+                        statusCell = "🟠 Multiple versions behind";
+                      } else {
+                        statusCell = "🟡 One version behind";
+                      }
+                    } else {
+                      statusCell = "🟢 Up to date";
+                    }
+                    
+                    markdown += `| ${info.schema} | v${info.currentVersion} | v${info.latestVersion} | ${statusCell} |\n`;
+                  }
+                  
+                  markdown += '\n';
+                }
+              }
+              
+              return markdown;
+            }
+
             // Generate and output the markdown table
             const markdownTable = generateMarkdownTable(groupedSchemas);
+            const serviceBehindTable = generateServiceDetails(groupedSchemas);
+            const serviceConsumerTable = generateServiceConsumerDetails(groupedSchemas);
             console.log(markdownTable);
+            const finalMarkdown = `${markdownTable}\n${serviceBehindTable}\n${serviceConsumerTable}`;
 
             try {
               // Get the GITHUB_WORKSPACE environment variable
@@ -408,7 +561,7 @@ jobs:
               }
               
               // Write the Markdown table to the file
-              await fs.writeFile(filePath, markdownTable);
+              await fs.writeFile(filePath, finalMarkdown);
               
               console.log(`Markdown table written to ${filePath}`);
             } catch (error) {
