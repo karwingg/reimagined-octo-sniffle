@@ -1,0 +1,165 @@
+name: acr_build_push
+
+description: "Pipeline to build and push container (spring OCI or dockerfile) images to ACR"
+
+inputs:
+  environment:
+    description: "Deployment environment name"
+    required: false
+  runs_on:
+    description: "GitHub Actions runner label or environment to run this job on"
+    required: false
+    default: ubuntu-latest
+  acr_namespace:
+    description: "ACR namespace to push the image to. Default to ytl. Valid values are ytl, data, hsg, or vendors"
+    required: false
+    default: "ytl"
+  build_runtime:
+    description: "Type of build to use: 'buildpack' (for Spring Boot OCI) or 'dockerfile' (for Docker builds). Defaults to 'buildpack'."
+    required: false
+    default: buildpack
+  extra_build_args:
+    description: "Additional build arguments to pass to the build command (e.g., -Dkey=value). Optional."
+    required: false
+    default: ""
+  working_directory:
+    description: "Working directory to build the image on. The working directory must have the dockerfile or pom.xml"
+    required: false
+    default: "."
+  acr_repo_name:
+    description: "Name of the ACR repository to push to. Defaults to the current GitHub repository name."
+    required: false
+    default: ${{ github.repository }}
+  image_tag:
+    description: "Image Tag, supports multiple tags by comma-separated value. Defaults to use git short hash if not specified."
+    required: false
+    default: ""
+  force:
+    description: "By default, this action will maintain immutability of each tag in the ACR. This variable overwrites immutability."
+    required: false
+    default: "false"
+  platforms:
+    description: "List of target platforms for build (e.g. linux/amd64, linux/arm64)"
+    required: false
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up QEMU
+      if: contains(inputs.platforms, 'linux/arm64')
+      uses: docker/setup-qemu-action@v3
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+
+    - name: Aliyun Get Account ID
+      id: get-aliyun-env
+      uses: sea-capital-services/github-ytldigital-actions/alicloud-rytbank-env@main
+      with:
+        environment: ${{ inputs.environment }}
+
+    - name: Dynamically declare image tag
+      id: setup-image
+      shell: bash
+      env:
+        COMMIT_SHA: ${{ (github.event_name == 'pull_request' || github.event_name == 'pull_request_target') && github.event.pull_request.head.sha || github.sha }}
+        IMAGE_TAG: ${{ inputs.image_tag }}
+        ACR_REPO_NAME: ${{ inputs.acr_repo_name }}
+        ACR_NAMESPACE: ${{ inputs.acr_namespace }}
+        ACR_SHARED_URL: ${{ input.runs_on != 'ubuntu-latest' && steps.get-aliyun-env.outputs.shared_acr_public_url || steps.get-aliyun-env.outputs.shared_acr_url }}
+        ACR_SHARED_ID: ${{ steps.get-aliyun-env.outputs.acr_shared_id }}
+      run: |
+
+        if [ -z "$IMAGE_TAG" ]; then
+          IMAGE_TAG="${COMMIT_SHA::7}"
+        else
+          IMAGE_TAG="$(echo "$IMAGE_TAG" | sed 's/[[:space:]]//g' | tr '/' '-')"
+        fi
+
+        ACR_NAMESPACE_REPO=$ACR_NAMESPACE/$ACR_REPO_NAME
+
+        echo "image_tag=$IMAGE_TAG" >> $GITHUB_OUTPUT
+        echo "image_repo=$ACR_REPO_NAME" >> $GITHUB_OUTPUT
+        echo "image_namespace=$ACR_REPO_NAME" >> $GITHUB_OUTPUT
+        echo "image_namespace_repo=$ACR_NAMESPACE_REPO" >> $GITHUB_OUTPUT
+        echo "[INFO] Image Tag is $IMAGE_TAG"
+        echo "[INFO] Image Repository is $ACR_REPO_NAME"
+        echo "[INFO] Image Namespace is $ACR_NAMESPACE"
+        echo "[INFO] Image Full name is $ACR_NAMESPACE_REPO"
+
+        REPO_TAGS_LIST=$(aliyun cr ListRepoTag --InstanceId ${ACR_SHARED_ID} --PageSize 200 --RepoId $(aliyun cr GetRepository --InstanceId ${ACR_SHARED_ID} --RepoName ${ACR_REPO_NAME} --RepoNamespaceName ${ACR_NAMESPACE} | jq -r '.RepoId') | jq -r '[.Images[].Tag]')
+        IMAGE_TAGS_LIST=$(echo "$IMAGE_TAG" | jq -R 'split(",")')
+
+        MATCHING_TAGS=$(jq -n \
+          --argjson source "$REPO_TAGS_LIST" \
+          --argjson input "$IMAGE_TAGS_LIST" '
+            [$input[] | select(. as $tag | $source | index($tag))]')
+
+        if [ "$MATCHING_TAGS" != "[]" ]; then
+          echo "[INFO] Tag exists, the platform forces immutability on each image tag. Checking value of force push... force: ${{ inputs.force }}"
+          echo "[INFO] Tag exists, skipping ACR push. List of matching tags are: $(echo "$MATCHING_TAGS" | jq -r 'join(",")'))"
+          echo "exists=true" >> $GITHUB_ENV
+        else
+          echo "[INFO] Tag does not exist, proceeding with image build push"
+          echo "exists=false" >> $GITHUB_ENV
+        fi
+
+        [ "$(echo "$IMAGE_TAGS_LIST" | jq 'length')" -gt 1 ] && IMAGE_TAGS_MULTIPLE=true || IMAGE_TAGS_MULTIPLE=false
+
+        IMAGE_PREFIX=${ACR_SHARED_URL}/${ACR_NAMESPACE_REPO}
+
+        if [ "$IMAGE_TAGS_MULTIPLE" = true ]; then
+          IMAGE=$(echo "$IMAGE_TAGS_LIST" | jq -r --arg image "$IMAGE_PREFIX" '[.[] | "\($image):" + .] | join(",")')
+        else
+          IMAGE="${IMAGE_PREFIX}:${IMAGE_TAG}"
+        fi
+
+        echo "image=$IMAGE" >> $GITHUB_OUTPUT
+
+    - name: Login to GitLab
+      uses: docker/login-action@v3
+      with:
+        registry: ${{ input.runs_on != 'ubuntu-latest' && steps.get-aliyun-env.outputs.shared_acr_public_url || steps.get-aliyun-env.outputs.shared_acr_url }}
+        username: ${{ secrets.ACR_NON_PROD_SHARED_USERNAME }}
+        password: ${{ secrets.ACR_NON_PROD_SHARED_PASSWORD }}
+
+    - name: Build and Push Docker image
+      if: ${{ inputs.build_runtime == 'docker' }} && (env.exists == 'false' || env.force == 'true')
+      id: build-docker-image
+      uses: docker/build-push-action@v6
+      env:
+        DOCKER_BUILD_SUMMARY: true
+        DOCKER_BUILD_RECORD_UPLOAD: false
+      with:
+        context: ${{ inputs.working_directory }}
+        build-args: ${{ inputs.extra_build_args }}
+        platforms: ${{ inputs.platforms }}
+        tags: ${{ steps.tag_image.outputs.image_uris }}
+        push: true
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+        provenance: mode=max
+
+    - uses: actions/setup-java@v4
+      if: ${{ inputs.build_runtime == 'buildpack' }} && (env.exists == 'false' || env.force == 'true')
+      with:
+        distribution: 'liberica'
+        java-version: '21'
+        cache: 'maven'
+
+    - name: Buildpack and Push Docker image
+      if: ${{ inputs.build_runtime == 'buildpack' }} && (env.exists == 'false' || env.force == 'true')
+      id: build-pack-image
+      shell: bash
+      working-directory: ${{ inputs.working_directory }}
+      env:
+        GITHUB_PACKAGES_USERNAME: ${{ secrets.READ_PACKAGES_USERNAME }}
+        GITHUB_PACKAGES_TOKEN: ${{ secrets.READ_PACKAGES_TOKEN }}
+      run: |
+        ./mvnw --ntp spring-boot:build-image \
+          -Dspring-boot.build-image.imagePlatform=${{ inputs.platforms }} \
+          -Dspring-boot.build-image.imageName=${{ steps.setup-image.outputs.image }} \
+          -Dspring-boot.build-image.publish=true \
+          -Dspring-boot.build-image.pullPolicy=IF_NOT_PRESENT \
+          ${{ inputs.extra_build_args }}
