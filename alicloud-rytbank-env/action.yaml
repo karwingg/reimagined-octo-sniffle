@@ -4,7 +4,6 @@ inputs:
   environment:
     description: |
     required: true
-    default: "development"
 outputs:
   env:
     description: "Input environment's shortened form for github runner's and KMS secret's name"
