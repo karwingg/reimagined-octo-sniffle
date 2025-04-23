@@ -1,0 +1,120 @@
+name: alicloud-rytbank-env
+description: "Pipeline to generate Rytbank environment-specific variables"
+inputs:
+  environment:
+    description: |
+    required: true
+    default: "development"
+outputs:
+  env:
+    description: "Input environment's shortened form for github runner's and KMS secret's name"
+    value: ${{ steps.get-aliyun-env.outputs.env }}
+  account_id:
+    description: "Aliyun account id"
+    value: ${{ steps.get-aliyun-env.outputs.account_id }}
+  region:
+    description: "Aliyun region id"
+    value: ${{ steps.get-aliyun-env.outputs.region }}
+  argocd_url:
+    description: "ArgoCD UI URL"
+    value: ${{ steps.get-aliyun-env.outputs.argocd_url }}
+  argocd_project:
+    description: "ArgoCD Project Name for the application destination"
+    value: ${{ steps.get-aliyun-env.outputs.argocd_project }}
+  kube_repo:
+    description: "Kubernetes applications repo name"
+    value: ${{ steps.get-aliyun-env.outputs.kube_repo }}
+  acr_shared_url:
+    description: "Aliyun Container Registry Internal URL"
+    value: ${{ steps.get-aliyun-env.outputs.acr_shared_url }}
+  acr_shared_public_url:
+    description: "Aliyun Container Registry Public Internet URL"
+    value: ${{ steps.get-aliyun-env.outputs.acr_shared_public_url }}
+  acr_shared_id:
+    description: "Aliyun Container Registry ID"
+    value: ${{ steps.get-aliyun-env.outputs.acr_shared_id }}
+
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      id: get-aliyun-env
+      env:
+        ENVIRONMENT: ${{ inputs.environment }}
+      run: |
+        if [ "$ENVIRONMENT" == "development" ]; then
+          ENV="dev"
+          ACCOUNT_ID=5991887846825079
+          REGION="ap-southeast-3"
+          ARGOCD_URL="https://argocd.dev.rytbank.my"
+          ARGOCD_PROJECT="apps"
+          KUBE_REPO="dev-kubernetes-applications"
+          ACR_SHARED_URL="mydb-sharedacr-nonprod-registry-vpc.ap-southeast-3.cr.aliyuncs.com"
+          ACR_SHARED_PUBLIC_URL="mydb-sharedacr-nonprod-registry.ap-southeast-3.cr.aliyuncs.com"
+          ACR_SHARED_ID="cri-ut1rcgh41krvv2mh"
+        elif [ "$ENVIRONMENT" == "test" ]; then
+          ENV="test"
+          ACCOUNT_ID=5064591118036390
+          REGION="ap-southeast-3"
+          ARGOCD_URL="https://argocd.test.rytbank.my"
+          ARGOCD_PROJECT="apps"
+          KUBE_REPO="test-kubernetes-applications"
+          ACR_SHARED_URL="mydb-sharedacr-nonprod-registry-vpc.ap-southeast-3.cr.aliyuncs.com"
+          ACR_SHARED_PUBLIC_URL="mydb-sharedacr-nonprod-registry.ap-southeast-3.cr.aliyuncs.com"
+          ACR_SHARED_ID="cri-ut1rcgh41krvv2mh"
+        elif [ "$ENVIRONMENT" == "pre-production" ]; then
+          ENV="preprod"
+          ACCOUNT_ID=5866510413878551
+          REGION="ap-southeast-3"
+          ARGOCD_URL="https://argocd.preprod.rytbank.my"
+          ARGOCD_PROJECT="apps"
+          KUBE_REPO="preprod-kubernetes-applications"
+          ACR_SHARED_URL="shared-preprod-acr-registry-vpc.ap-southeast-3.cr.aliyuncs.com"
+          ACR_SHARED_PUBLIC_URL="shared-preprod-acr-registry.ap-southeast-3.cr.aliyuncs.com"
+          ACR_SHARED_ID="cri-tp2ttzz7w0lmge9m"
+        elif [ "$ENVIRONMENT" == "production" ]; then
+          ENV="prod"
+          ACCOUNT_ID=5657091118866684
+          REGION="ap-southeast-3"
+          ARGOCD_URL="https://argocd.rytbank.my"
+          ARGOCD_PROJECT="apps"
+          KUBE_REPO="prod-kubernetes-applications"
+          ACR_SHARED_URL="shared-prod-acr-registry-vpc.ap-southeast-3.cr.aliyuncs.com"
+          ACR_SHARED_PUBLIC_URL="shared-prod-acr-registry.ap-southeast-3.cr.aliyuncs.com"
+          ACR_SHARED_ID="cri-phi7sl35r6699djf"
+        elif [ "$ENVIRONMENT" == "dr-production" ]; then
+          ENV="dr-prod"
+          ACCOUNT_ID=5657091118866684
+          REGION="ap-southeast-1"
+          ARGOCD_URL="https://dr-argocd.rytbank.my"
+          ARGOCD_PROJECT="dr-prod-apps"
+          KUBE_REPO="dr-production-kubernetes-applications"
+          ACR_SHARED_URL="dr-shared-prod-acr-registry-vpc.ap-southeast-1.cr.aliyuncs.com"
+          ACR_SHARED_PUBLIC_URL="dr-shared-prod-acr-registry.ap-southeast-1.cr.aliyuncs.com"
+          ACR_SHARED_ID="cri-pd3ed4x8pvqh6gn2"
+        else
+          echo >&2 "ERROR: Invalid environment input. Valid inputs (all lowercased) are: (development, test, pre-production, production and dr-production)."
+          exit 1
+        fi
+
+
+        echo "env=$ENV" >> $GITHUB_OUTPUT
+        echo "account_id=$ACCOUNT_ID" >> $GITHUB_OUTPUT
+        echo "region=$REGION" >> $GITHUB_OUTPUT
+        echo "argocd_url=$ARGOCD_URL" >> $GITHUB_OUTPUT
+        echo "argocd_project=$ARGOCD_PROJECT" >> $GITHUB_OUTPUT
+        echo "kube_repo=$KUBE_REPO" >> $GITHUB_OUTPUT
+        echo "acr_shared_url=$ACR_SHARED_URL" >> $GITHUB_OUTPUT
+        echo "acr_shared_public_url=$ACR_SHARED_PUBLIC_URL" >> $GITHUB_OUTPUT
+        echo "acr_shared_id=$ACR_SHARED_URL" >> $GITHUB_OUTPUT
+
+        echo "ENV=$ENV" >> $GITHUB_ENV
+        echo "ACCOUNT_ID=$ACCOUNT_ID" >> $GITHUB_ENV
+        echo "REGION=$REGION" >> $GITHUB_ENV
+        echo "ARGOCD_URL=$ARGOCD_URL" >> $GITHUB_ENV
+        echo "ARGOCD_PROJECT=$ARGOCD_PROJECT" >> $GITHUB_ENV
+        echo "KUBE_REPO=$KUBE_REPO" >> $GITHUB_ENV
+        echo "ACR_SHARED_URL=$ACR_SHARED_URL" >> $GITHUB_ENV
+        echo "ACR_SHARED_PUBLIC_URL=$ACR_SHARED_PUBLIC_URL" >> $GITHUB_ENV
+        echo "ACR_SHARED_ID=$ACR_SHARED_URL" >> $GITHUB_ENV
