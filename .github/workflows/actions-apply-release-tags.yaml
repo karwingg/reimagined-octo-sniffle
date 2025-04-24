@@ -1,0 +1,42 @@
+name: Composite Actions Build - Apply release tags
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'apply-release-tags/*'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'apply-release-tags/*'
+      
+defaults:
+  run:
+    working-directory: apply-release-tags
+      
+jobs:
+  build:
+    permissions:
+      contents: read
+    runs-on: dev-github-runner
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Go Tidy
+      run: go mod tidy && git diff --exit-code
+
+    - name: Go Mod
+      run: go mod download
+
+    - name: Go Mod Verify
+      run: go mod verify
+
+    - name: Test
+      run: go test -v ./...
+
+    - name: Build
+      run: go build -v ./...
+

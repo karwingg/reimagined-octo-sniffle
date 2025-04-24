@@ -1,0 +1,48 @@
+name: "ACR Apply Release Tags"
+description: "Apply release tags to a container image for production release"
+
+inputs:
+  repoNamespace:
+    description: 'Which repo namespace is your image hosted in? (Valid values are ytl, data, hsg or vendors )'
+    required: false
+    default: 'ytl'
+  repoName:
+    description: 'Which repo to apply release tags? (Specify "all" to apply to all repos)'
+    required: true
+  commitHash:
+    description: 'Which git commit hash to be released? Ideally it should be your git release tag'
+    required: false
+  instance_id:
+    description: 'The unique identifier of the Alibaba Cloud Container Registry (ACR) instance. Required for querying and managing repositories under the specified ACR instance.'
+    required: true
+    default: 'cri-ut1rcgh41krvv2mh'
+  region:
+    description: 'The Alibaba Cloud region ID where the ACR instance is located. This determines the API endpoint and the data residency for operations.'
+    required: true
+    default: 'ap-southeast-3'
+  shared_prod_url:
+    description: 'The fully qualified domain name (FQDN) of the shared production container registry. This should point to the correct registry namespace to which the image will be promoted or replicated.'
+    required: true
+    default: 'mydb-sharedacr-nonprod-registry.ap-southeast-3.cr.aliyuncs.com/${{ github.event.inputs.repoNamespace }}'
+  registry_username:
+    description: ''
+    required: true
+    default: ${{ secrets.ACR_REPLICATION_REGISTRY_USERNAME }} \
+  registry_password:
+    description: ''
+    required: true
+    default: ${{ secrets.ACR_REPLICATION_REGISTRY_PASSWORD }} \
+
+
+runs:
+  using: docker
+  image: Dockerfile
+  args:
+    - --region ${{ inputs.region }}
+    - --instanceId ${{ inputs.instance_id }}
+    - --repoNamespaceName ${{ inputs.repoNamespace }}
+    - --containerRegistryUrl ${{ inputs.shared_prod_url }}
+    - --registryUserName ${{ inputs.registry_username }}
+    - --registryPassword ${{ inputs.registry_password }}
+    - --repoToRelease ${{ inputs.repoName }}"
+    - --commitHash ${{ inputs.commitHash }}
