@@ -1,6 +1,6 @@
 module github.com/sea-capital-services/container-images-workflows/apply-release-tags
 
-go 1.21.2
+go 1.24
 
 require (
 	github.com/alibabacloud-go/cr-20181201 v1.0.10

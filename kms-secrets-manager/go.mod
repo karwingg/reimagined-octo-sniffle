@@ -1,6 +1,6 @@
 module github.com/sea-capital-services/github-ytldigital-actions/acr-notification-policy
 
-go 1.23.2
+go 1.24
 
 require (
 	github.com/alibabacloud-go/kms-20160120 v1.1.2
