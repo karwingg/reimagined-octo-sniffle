@@ -67,55 +67,51 @@ runs:
         IMAGE_TAG: ${{ inputs.image_tag }}
         ACR_REPO_NAME: ${{ inputs.acr_repo_name }}
         ACR_NAMESPACE: ${{ inputs.acr_namespace }}
-        ACR_SHARED_URL: ${{ input.runs_on != 'ubuntu-latest' && steps.get-aliyun-env.outputs.shared_acr_public_url || steps.get-aliyun-env.outputs.shared_acr_url }}
+        ACR_SHARED_URL: ${{ inputs.runs_on != 'ubuntu-latest' && steps.get-aliyun-env.outputs.shared_acr_public_url || steps.get-aliyun-env.outputs.shared_acr_url }}
         ACR_SHARED_ID: ${{ steps.get-aliyun-env.outputs.acr_shared_id }}
       run: |
-
-        if [ -z "$IMAGE_TAG" ]; then
+        if [ -z "${IMAGE_TAG}" ]; then
           IMAGE_TAG="${COMMIT_SHA::7}"
         else
-          IMAGE_TAG="$(echo "$IMAGE_TAG" | sed 's/[[:space:]]//g' | tr '/' '-')"
+          IMAGE_TAG="$(echo "${IMAGE_TAG}" | sed 's/[[:space:]]//g' | tr '/' '-')"
         fi
 
-        ACR_NAMESPACE_REPO=$ACR_NAMESPACE/$ACR_REPO_NAME
+        ACR_NAMESPACE_REPO="${ACR_NAMESPACE}/${ACR_REPO_NAME}"
 
-        echo "image_tag=$IMAGE_TAG" >> $GITHUB_OUTPUT
-        echo "image_repo=$ACR_REPO_NAME" >> $GITHUB_OUTPUT
-        echo "image_namespace=$ACR_REPO_NAME" >> $GITHUB_OUTPUT
-        echo "image_namespace_repo=$ACR_NAMESPACE_REPO" >> $GITHUB_OUTPUT
-        echo "[INFO] Image Tag is $IMAGE_TAG"
-        echo "[INFO] Image Repository is $ACR_REPO_NAME"
-        echo "[INFO] Image Namespace is $ACR_NAMESPACE"
-        echo "[INFO] Image Full name is $ACR_NAMESPACE_REPO"
+        echo "image_tag=${IMAGE_TAG}" >> "$GITHUB_OUTPUT"
+        echo "image_repo=${ACR_REPO_NAME}" >> "$GITHUB_OUTPUT"
+        echo "image_namespace=${ACR_REPO_NAME}" >> "$GITHUB_OUTPUT"
+        echo "image_namespace_repo=${ACR_NAMESPACE_REPO}" >> "$GITHUB_OUTPUT"
+        echo "[INFO] Image Tag is ${IMAGE_TAG}"
+        echo "[INFO] Image Repository is ${ACR_REPO_NAME}"
+        echo "[INFO] Image Namespace is ${ACR_NAMESPACE}"
+        echo "[INFO] Image Full name is ${ACR_NAMESPACE_REPO}"
 
         REPO_TAGS_LIST=$(aliyun cr ListRepoTag --InstanceId ${ACR_SHARED_ID} --PageSize 200 --RepoId $(aliyun cr GetRepository --InstanceId ${ACR_SHARED_ID} --RepoName ${ACR_REPO_NAME} --RepoNamespaceName ${ACR_NAMESPACE} | jq -r '.RepoId') | jq -r '[.Images[].Tag]')
-        IMAGE_TAGS_LIST=$(echo "$IMAGE_TAG" | jq -R 'split(",")')
+        IMAGE_TAGS_LIST=$(echo "${IMAGE_TAG}" | jq -R 'split(",")')
 
-        MATCHING_TAGS=$(jq -n \
-          --argjson source "$REPO_TAGS_LIST" \
-          --argjson input "$IMAGE_TAGS_LIST" '
-            [$input[] | select(. as $tag | $source | index($tag))]')
+        MATCHING_TAGS=$(jq -n --argjson source "${REPO_TAGS_LIST}" --argjson input "${IMAGE_TAGS_LIST}" '[$input[] | select(. as $tag | $source | index($tag))]')
 
-        if [ "$MATCHING_TAGS" != "[]" ]; then
+        if [ "${MATCHING_TAGS}" != "[]" ]; then
           echo "[INFO] Tag exists, the platform forces immutability on each image tag. Checking value of force push... force: ${{ inputs.force }}"
-          echo "[INFO] Tag exists, skipping ACR push. List of matching tags are: $(echo "$MATCHING_TAGS" | jq -r 'join(",")'))"
-          echo "exists=true" >> $GITHUB_ENV
+          echo "[INFO] Tag exists, skipping ACR push. List of matching tags are: $(echo "${MATCHING_TAGS}" | jq -r 'join(",")'))"
+          echo "exists=true" >> "$GITHUB_ENV"
         else
           echo "[INFO] Tag does not exist, proceeding with image build push"
-          echo "exists=false" >> $GITHUB_ENV
+          echo "exists=false" >> "$GITHUB_ENV"
         fi
 
-        [ "$(echo "$IMAGE_TAGS_LIST" | jq 'length')" -gt 1 ] && IMAGE_TAGS_MULTIPLE=true || IMAGE_TAGS_MULTIPLE=false
+        [ "$(echo "${IMAGE_TAGS_LIST}" | jq 'length')" -gt 1 ] && IMAGE_TAGS_MULTIPLE=true || IMAGE_TAGS_MULTIPLE=false
 
-        IMAGE_PREFIX=${ACR_SHARED_URL}/${ACR_NAMESPACE_REPO}
+        IMAGE_PREFIX="${ACR_SHARED_URL}/${ACR_NAMESPACE_REPO}"
 
-        if [ "$IMAGE_TAGS_MULTIPLE" = true ]; then
-          IMAGE=$(echo "$IMAGE_TAGS_LIST" | jq -r --arg image "$IMAGE_PREFIX" '[.[] | "\($image):" + .] | join(",")')
+        if [ "${IMAGE_TAGS_MULTIPLE}" = true ]; then
+          IMAGE=$(echo "${IMAGE_TAGS_LIST}" | jq -r --arg image "${IMAGE_PREFIX}" '[.[] | "\($image):" + .] | join(",")')
         else
           IMAGE="${IMAGE_PREFIX}:${IMAGE_TAG}"
         fi
 
-        echo "image=$IMAGE" >> $GITHUB_OUTPUT
+        echo "image=${IMAGE}" >> "$GITHUB_OUTPUT"
 
     - name: Login to GitLab
       uses: docker/login-action@v3
@@ -135,7 +131,7 @@ runs:
         context: ${{ inputs.working_directory }}
         build-args: ${{ inputs.extra_build_args }}
         platforms: ${{ inputs.platforms }}
-        tags: ${{ steps.tag_image.outputs.image_uris }}
+        tags: ${{ steps.setup-image.outputs.image }}
         push: true
         cache-from: type=gha
         cache-to: type=gha,mode=max
