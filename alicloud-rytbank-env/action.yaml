@@ -45,6 +45,7 @@ runs:
         if [ "$ENVIRONMENT" == "development" ]; then
           ENV="dev"
           ACCOUNT_ID=5991887846825079
+          SHARED_ACCOUNT_ID=5065094485164873
           REGION="ap-southeast-3"
           ARGOCD_URL="https://argocd.dev.rytbank.my"
           ARGOCD_PROJECT="apps"
@@ -55,6 +56,7 @@ runs:
         elif [ "$ENVIRONMENT" == "test" ]; then
           ENV="test"
           ACCOUNT_ID=5064591118036390
+          SHARED_ACCOUNT_ID=5065094485164873
           REGION="ap-southeast-3"
           ARGOCD_URL="https://argocd.test.rytbank.my"
           ARGOCD_PROJECT="apps"
@@ -65,6 +67,7 @@ runs:
         elif [ "$ENVIRONMENT" == "pre-production" ]; then
           ENV="preprod"
           ACCOUNT_ID=5866510413878551
+          SHARED_ACCOUNT_ID=5512217479088784
           REGION="ap-southeast-3"
           ARGOCD_URL="https://argocd.preprod.rytbank.my"
           ARGOCD_PROJECT="apps"
@@ -75,6 +78,7 @@ runs:
         elif [ "$ENVIRONMENT" == "production" ]; then
           ENV="prod"
           ACCOUNT_ID=5657091118866684
+          SHARED_ACCOUNT_ID=5783598679155218
           REGION="ap-southeast-3"
           ARGOCD_URL="https://argocd.rytbank.my"
           ARGOCD_PROJECT="apps"
@@ -85,6 +89,7 @@ runs:
         elif [ "$ENVIRONMENT" == "dr-production" ]; then
           ENV="dr-prod"
           ACCOUNT_ID=5657091118866684
+          SHARED_ACCOUNT_ID=5783598679155218
           REGION="ap-southeast-1"
           ARGOCD_URL="https://dr-argocd.rytbank.my"
           ARGOCD_PROJECT="dr-prod-apps"
@@ -100,6 +105,7 @@ runs:
 
         echo "env=$ENV" >> $GITHUB_OUTPUT
         echo "account_id=$ACCOUNT_ID" >> $GITHUB_OUTPUT
+        echo "shared_account_id=$SHARED_ACCOUNT_ID" >> $GITHUB_OUTPUT
         echo "region=$REGION" >> $GITHUB_OUTPUT
         echo "argocd_url=$ARGOCD_URL" >> $GITHUB_OUTPUT
         echo "argocd_project=$ARGOCD_PROJECT" >> $GITHUB_OUTPUT
@@ -110,6 +116,7 @@ runs:
 
         echo "ENV=$ENV" >> $GITHUB_ENV
         echo "ACCOUNT_ID=$ACCOUNT_ID" >> $GITHUB_ENV
+        echo "SHARED_ACCOUNT_ID=$SHARED_ACCOUNT_ID" >> $GITHUB_OUTPUT
         echo "REGION=$REGION" >> $GITHUB_ENV
         echo "ARGOCD_URL=$ARGOCD_URL" >> $GITHUB_ENV
         echo "ARGOCD_PROJECT=$ARGOCD_PROJECT" >> $GITHUB_ENV
