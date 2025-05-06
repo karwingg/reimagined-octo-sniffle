@@ -93,7 +93,7 @@ jobs:
             
                 # Clean the tag value - make sure to handle quotes and whitespaces
                 # This removes both develop- and release- prefixes
-                cleaned_tag=$(echo "$tag" | sed -E 's/^["'\''[:space:]]*(develop-|release-)//g' | sed -E 's/["'\''[:space:]]*$//g')
+                cleaned_tag=$(echo "$tag" | sed -E 's/^["'\''[:space:]]*(develop-|release-)//g' | sed -E 's/-no-otel$//g' | sed -E 's/["'\''[:space:]]*$//g')
                 
                 # Debug
                 echo "Original tag: '$tag', Cleaned tag: '$cleaned_tag'"
@@ -153,7 +153,7 @@ jobs:
         run: |
           cd ${{ matrix.repo_info.repository }}
           # Checkout the specific SHA
-          git checkout ${{ matrix.repo_info.tag.replace('-no-otel', '') }}
+          git checkout ${{ matrix.repo_info.tag }}
         
           # Verify we're on the right commit (optional)
           echo "Currently at commit:"
