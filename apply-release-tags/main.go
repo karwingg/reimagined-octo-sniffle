@@ -47,7 +47,7 @@ func main() {
 	}
 
 	if len(imageTagsToBeReleased) > 0 {
-		applyReleaseTags(appConfig, getRegistryUsernameOrDefault(appConfig, os.Getenv("GITHUB_RUN_ID")), token, imageTagsToBeReleased)
+		applyReleaseTags(appConfig, getRegistryUsernameOrDefault(appConfig, os.Getenv("GITHUB_ACTOR")), token, imageTagsToBeReleased)
 	}
 }
 
@@ -258,18 +258,15 @@ func listImageTagsToBeReleased(appConfig AppConfig, client *cr.Client, allRepos 
 // Get short-lived docker login token for ACR
 func getRegistryAuthorizationToken(appConfig AppConfig, client *cr.Client) (string, error) {
 	instanceId := appConfig.InstanceId
-	var registryAuthorizationToken string
 
 	GetAuthorizationTokenResult, err := client.GetAuthorizationToken(&cr.GetAuthorizationTokenRequest{
 		InstanceId: &instanceId,
 	})
 	if err != nil {
-		return registryAuthorizationToken, err
+		return "", fmt.Errorf("GetAuthorizationToken: %w", err)
 	}
 
-	registryAuthorizationToken = *GetAuthorizationTokenResult.Body.AuthorizationToken
-
-	return registryAuthorizationToken, nil
+	return *GetAuthorizationTokenResult.Body.AuthorizationToken, nil
 }
 
 func getRegistryUsernameOrDefault(appConfig AppConfig, defaultRegistryUsername string) string {
