@@ -3,7 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
-	"os/exec"
+	"os"
 	"strings"
 
 	cr "github.com/alibabacloud-go/cr-20181201/client"
@@ -41,23 +41,25 @@ func main() {
 
 	printImageTagsToBeReleased(imageTagsToBeReleased)
 
+	token, err := getRegistryAuthorizationToken(appConfig, client)
+	if err != nil {
+		panic(err)
+	}
+
 	if len(imageTagsToBeReleased) > 0 {
-		applyReleaseTags(appConfig, imageTagsToBeReleased)
+		applyReleaseTags(appConfig, getRegistryUsernameOrDefault(appConfig, os.Getenv("GITHUB_RUN_ID")), token, imageTagsToBeReleased)
 	}
 }
 
 // Pass flag params into program
 type AppConfig struct {
-	AccessKeyId          string
-	AccessKeySecret      string
 	Region               string
 	InstanceId           string
 	RepoNamespaceName    string
 	ContainerRegistryUrl string
-	RegistryUserName     string
-	RegistryPassword     string
 	RepoToRelease        string
 	gitCommitHash        string
+	RegistryUserName     string
 	DryRun               bool
 }
 
@@ -71,26 +73,17 @@ type ImageTagToBeReleased struct {
 func getAppConfigFromFlags() (AppConfig, error) {
 	var appConfig AppConfig
 
-	flag.StringVar(&appConfig.AccessKeyId, "accessKeyId", "", "Access Key ID")
-	flag.StringVar(&appConfig.AccessKeySecret, "accessKeySecret", "", "Access Key Secret")
 	flag.StringVar(&appConfig.Region, "region", "", "Region")
 	flag.StringVar(&appConfig.InstanceId, "instanceId", "", "Instance ID")
 	flag.StringVar(&appConfig.RepoNamespaceName, "repoNamespaceName", "", "Repository Namespace Name")
 	flag.StringVar(&appConfig.ContainerRegistryUrl, "containerRegistryUrl", "", "Container Registry URL")
 	flag.StringVar(&appConfig.RegistryUserName, "registryUserName", "", "Registry User Name")
-	flag.StringVar(&appConfig.RegistryPassword, "registryPassword", "", "Registry Password")
 	flag.StringVar(&appConfig.RepoToRelease, "repoToRelease", "", "Repository to release")
 	flag.StringVar(&appConfig.gitCommitHash, "commitHash", "", "Git commit hash to promote based on")
 	flag.BoolVar(&appConfig.DryRun, "dryRun", false, "Dry Run")
 
 	flag.Parse()
 
-	if appConfig.AccessKeyId == "" {
-		return AppConfig{}, fmt.Errorf("missing required flag: accessKeyId")
-	}
-	if appConfig.AccessKeySecret == "" {
-		return AppConfig{}, fmt.Errorf("missing required flag: accessKeySecret")
-	}
 	if appConfig.Region == "" {
 		return AppConfig{}, fmt.Errorf("missing required flag: region")
 	}
@@ -103,12 +96,6 @@ func getAppConfigFromFlags() (AppConfig, error) {
 	if appConfig.ContainerRegistryUrl == "" {
 		return AppConfig{}, fmt.Errorf("missing required flag: containerRegistryUrl")
 	}
-	if appConfig.RegistryUserName == "" {
-		return AppConfig{}, fmt.Errorf("missing required flag: registryUserName")
-	}
-	if appConfig.RegistryPassword == "" {
-		return AppConfig{}, fmt.Errorf("missing required flag: registryPassword")
-	}
 	if appConfig.RepoToRelease == "" {
 		return AppConfig{}, fmt.Errorf("missing required flag: repoToRelease")
 	}
@@ -118,14 +105,9 @@ func getAppConfigFromFlags() (AppConfig, error) {
 
 // Initiate container registry client
 func createCrClient(appConfig AppConfig) (*cr.Client, error) {
-	accessKeyId := appConfig.AccessKeyId
-	accessKeySecret := appConfig.AccessKeySecret
 	region := appConfig.Region
 
-	config := new(credentials.Config).
-		SetType("access_key").
-		SetAccessKeyId(accessKeyId).
-		SetAccessKeySecret(accessKeySecret)
+	config := new(credentials.Config)
 
 	cred, err := credentials.NewCredential(config)
 	if err != nil {
@@ -273,6 +255,30 @@ func listImageTagsToBeReleased(appConfig AppConfig, client *cr.Client, allRepos 
 	return reposToBeReleased, nil
 }
 
+// Get short-lived docker login token for ACR
+func getRegistryAuthorizationToken(appConfig AppConfig, client *cr.Client) (string, error) {
+	instanceId := appConfig.InstanceId
+	var registryAuthorizationToken string
+
+	GetAuthorizationTokenResult, err := client.GetAuthorizationToken(&cr.GetAuthorizationTokenRequest{
+		InstanceId: &instanceId,
+	})
+	if err != nil {
+		return registryAuthorizationToken, err
+	}
+
+	registryAuthorizationToken = *GetAuthorizationTokenResult.Body.AuthorizationToken
+
+	return registryAuthorizationToken, nil
+}
+
+func getRegistryUsernameOrDefault(appConfig AppConfig, defaultRegistryUsername string) string {
+	if appConfig.RegistryUserName != "" {
+		return appConfig.RegistryUserName
+	}
+	return defaultRegistryUsername
+}
+
 // Logging inputs func
 func printImageTagsToBeReleased(imageTagsToBeReleased []ImageTagToBeReleased) {
 	fmt.Println("Image tags to be released:")
@@ -283,12 +289,12 @@ func printImageTagsToBeReleased(imageTagsToBeReleased []ImageTagToBeReleased) {
 }
 
 // Declare new container image name with prefix `release-*`, then docker pull, tag, push
-func applyReleaseTags(appConfig AppConfig, reposToBeReleased []ImageTagToBeReleased) error {
+func applyReleaseTags(appConfig AppConfig, registryUsername string, registryPassword string, reposToBeReleased []ImageTagToBeReleased) error {
 	containerRegistryUrl := appConfig.ContainerRegistryUrl
 	dryRun := appConfig.DryRun
 
 	fmt.Printf("Logging in to %s...\n", containerRegistryUrl)
-	err := dockerLogin(containerRegistryUrl, appConfig.RegistryUserName, appConfig.RegistryPassword, dryRun)
+	err := dockerLogin(containerRegistryUrl, registryUsername, registryPassword, dryRun)
 	if err != nil {
 		return err
 	}
