@@ -24,9 +24,9 @@ inputs:
     description: |-
     required: true
     default: 'mydb-sharedacr-nonprod-registry.ap-southeast-3.cr.aliyuncs.com/${{ github.event.inputs.repoNamespace }}'
-  registry_username:
-    description: ''
-    required: true
+  # registry_username:
+  #   description: ''
+  #   required: true
 
 
 runs:
@@ -41,11 +41,14 @@ runs:
       id: run-apply-release-tags
       run: |
         cmd="./apply-release-tags \
+          --accessKeyId ${{ secrets.ACR_REPLICATION_ACCESS_KEY_ID }} \
+          --accessKeySecret ${{ secrets.ACR_REPLICATION_ACCESS_KEY_SECRET }} \
           --region ${{ inputs.region }}
           --instanceId ${{ inputs.instanceId }}
           --repoNamespaceName ${{ inputs.repoNamespace }}
           --containerRegistryUrl ${{ inputs.shared_prod_url }}
-          --registryUserName ${{ inputs.registry_username }}
+          --registryUserName ${{ secrets.ACR_REPLICATION_REGISTRY_USERNAME }} \
+          --registryPassword ${{ secrets.ACR_REPLICATION_REGISTRY_PASSWORD }} \
           --repoToRelease ${{ inputs.repoName }}"
 
         if [ "${{ inputs.commitHash }}" != "" ]; then
