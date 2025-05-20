@@ -1,0 +1,58 @@
+name: "ACR Apply Release Tags"
+description: "Apply release tags to a container image for production release"
+
+inputs:
+  repoNamespace:
+    description: 'Which repo namespace is your image hosted in? (Valid values are ytl, data, hsg or vendors )'
+    required: false
+    default: 'ytl'
+  repoName:
+    description: 'Which repo to apply release tags? (Specify "all" to apply to all repos)'
+    required: true
+  commitHash:
+    description: 'Which git commit hash to be released? Ideally it should be your git release tag'
+    required: false
+  instanceId:
+    description: |-
+    required: true
+    default: 'cri-ut1rcgh41krvv2mh'
+  region:
+    description: |-
+    required: true
+    default: 'ap-southeast-3'
+  shared_prod_url:
+    description: |-
+    required: true
+    default: 'mydb-sharedacr-nonprod-registry.ap-southeast-3.cr.aliyuncs.com/${{ github.event.inputs.repoNamespace }}'
+  # registry_username:
+  #   description: ''
+  #   required: true
+
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      id: build-apply-release-tags
+      run: |
+        go build -o apply-release-tags
+
+    - shell: bash
+      id: run-apply-release-tags
+      run: |
+        cmd="./apply-release-tags \
+          --accessKeyId ${{ secrets.ACR_REPLICATION_ACCESS_KEY_ID }} \
+          --accessKeySecret ${{ secrets.ACR_REPLICATION_ACCESS_KEY_SECRET }} \
+          --region ${{ inputs.region }}
+          --instanceId ${{ inputs.instanceId }}
+          --repoNamespaceName ${{ inputs.repoNamespace }}
+          --containerRegistryUrl ${{ inputs.shared_prod_url }}
+          --registryUserName ${{ secrets.ACR_REPLICATION_REGISTRY_USERNAME }} \
+          --registryPassword ${{ secrets.ACR_REPLICATION_REGISTRY_PASSWORD }} \
+          --repoToRelease ${{ inputs.repoName }}"
+
+        if [ "${{ inputs.commitHash }}" != "" ]; then
+          cmd="$cmd --commitHash ${{ github.event.inputs.commitHash }}"
+        fi
+      
+        eval $cmd
