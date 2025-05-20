@@ -229,22 +229,23 @@ func listImageTagsToBeReleased(appConfig AppConfig, client *cr.Client, allRepos 
 		}
 
 		if len(filteredImages) > 0 {
-			imageTag := filteredImages[0].Tag
+			for _, image := range filteredImages {
+				imageTag := image.Tag
 
-			// Check if the container image has a "release-xxx" prefix
-			if strings.HasPrefix(*imageTag, "release") {
-				fmt.Printf("Skipping already processed release tag: %s\n", *imageTag)
-				continue
+				// Check if the container image has a "release-xxx" prefix
+				if strings.HasPrefix(*imageTag, "release") {
+					fmt.Printf("Skipping already processed release tag: %s\n", *imageTag)
+					continue
+				}
+
+				fmt.Printf("Selected image tag to be released: %s\n", *imageTag)
+
+				reposToBeReleased = append(reposToBeReleased, ImageTagToBeReleased{
+					RepoId:          *repoId,
+					RepoName:        *repoName,
+					TagToBeReleased: *imageTag,
+				})
 			}
-
-			// Once we find a tag that doesn't have the "release-xxx" prefix, break the loop
-			fmt.Printf("Selected image tag to be released: %s\n", *imageTag)
-
-			reposToBeReleased = append(reposToBeReleased, ImageTagToBeReleased{
-				RepoId:          *repoId,
-				RepoName:        *repoName,
-				TagToBeReleased: *imageTag,
-			})
 		}
 	}
 
@@ -289,6 +290,7 @@ func printImageTagsToBeReleased(imageTagsToBeReleased []ImageTagToBeReleased) {
 // Declare new container image name with prefix `release-*`, then docker pull, tag, push
 func applyReleaseTags(appConfig AppConfig, registryUsername string, registryPassword string, reposToBeReleased []ImageTagToBeReleased) error {
 	containerRegistryUrl := appConfig.ContainerRegistryUrl
+	containerRegistryNamespace := appConfig.RepoNamespaceName
 	dryRun := appConfig.DryRun
 
 	fmt.Printf("Logging in to %s...\n", containerRegistryUrl)
@@ -298,8 +300,8 @@ func applyReleaseTags(appConfig AppConfig, registryUsername string, registryPass
 	}
 
 	for _, repo := range reposToBeReleased {
-		imageName := fmt.Sprintf("%s/%s:%s", containerRegistryUrl, repo.RepoName, repo.TagToBeReleased)
-		newImageName := fmt.Sprintf("%s/%s:release-%s", containerRegistryUrl, repo.RepoName, repo.TagToBeReleased)
+		imageName := fmt.Sprintf("%s/%s/%s:%s", containerRegistryUrl, containerRegistryNamespace, repo.RepoName, repo.TagToBeReleased)
+		newImageName := fmt.Sprintf("%s/%s/%s:release-%s", containerRegistryUrl, containerRegistryNamespace, repo.RepoName, repo.TagToBeReleased)
 
 		fmt.Printf("Pulling image %s...\n", imageName)
 		err := dockerPull(imageName, dryRun)
