@@ -331,9 +331,14 @@ func dockerLogin(containerRegistryUrl string, username string, password string, 
 		return nil
 	}
 
-	cmd := exec.Command("docker", "login", containerRegistryUrl, "--username", username, "--password", password)
+	dockerCli, err := exec.LookPath("docker")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "docker not found in PATH: %v\n", err)
+		os.Exit(1)
+	}
+	cmd := exec.Command(dockerCli, "login", containerRegistryUrl, "--username", username, "--password", password)
 
-	_, err := cmd.CombinedOutput()
+	_, err = cmd.CombinedOutput()
 
 	return err
 }
