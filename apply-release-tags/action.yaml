@@ -12,7 +12,7 @@ inputs:
   commitHash:
     description: 'Which git commit hash to be released? Ideally it should be your git release tag'
     required: false
-  instance_id:
+  instanceId:
     description: |-
     required: true
     default: 'cri-ut1rcgh41krvv2mh'
@@ -30,13 +30,26 @@ inputs:
 
 
 runs:
-  using: docker
-  image: Dockerfile
-  args:
-    - --region ${{ inputs.region }}
-    - --instanceId ${{ inputs.instance_id }}
-    - --repoNamespaceName ${{ inputs.repoNamespace }}
-    - --containerRegistryUrl ${{ inputs.shared_prod_url }}
-    - --registryUserName ${{ inputs.registry_username }}
-    - --repoToRelease ${{ inputs.repoName }}"
-    - --commitHash ${{ inputs.commitHash }}
+  using: composite
+  steps:
+    - shell: bash
+      id: build-apply-release-tags
+      run: |
+        go build -o apply-release-tags
+
+    - shell: bash
+      id: run-apply-release-tags
+      run: |
+        cmd="./apply-release-tags \
+          --region ${{ inputs.region }}
+          --instanceId ${{ inputs.instanceId }}
+          --repoNamespaceName ${{ inputs.repoNamespace }}
+          --containerRegistryUrl ${{ inputs.shared_prod_url }}
+          --registryUserName ${{ inputs.registry_username }}
+          --repoToRelease ${{ inputs.repoName }}"
+
+        if [ "${{ inputs.commitHash }}" != "" ]; then
+          cmd="$cmd --commitHash ${{ github.event.inputs.commitHash }}"
+        fi
+      
+        eval $cmd

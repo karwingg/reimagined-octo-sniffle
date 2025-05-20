@@ -346,9 +346,14 @@ func dockerPull(imageName string, dryRun bool) error {
 		return nil
 	}
 
-	cmd := exec.Command("docker", "pull", imageName)
+	dockerCli, err := exec.LookPath("docker")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "docker not found in PATH: %v\n", err)
+		os.Exit(1)
+	}
+	cmd := exec.Command(dockerCli, "pull", imageName)
 
-	_, err := cmd.CombinedOutput()
+	_, err = cmd.CombinedOutput()
 
 	return err
 }
@@ -361,9 +366,14 @@ func dockerTag(imageName string, newImageName string, dryRun bool) error {
 		return nil
 	}
 
-	cmd := exec.Command("docker", "tag", imageName, newImageName)
+	dockerCli, err := exec.LookPath("docker")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "docker not found in PATH: %v\n", err)
+		os.Exit(1)
+	}
+	cmd := exec.Command(dockerCli, "tag", imageName, newImageName)
 
-	_, err := cmd.CombinedOutput()
+	_, err = cmd.CombinedOutput()
 
 	return err
 }
@@ -376,9 +386,14 @@ func dockerPush(imageName string, dryRun bool) error {
 		return nil
 	}
 
-	cmd := exec.Command("docker", "push", imageName)
+	dockerCli, err := exec.LookPath("docker")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "docker not found in PATH: %v\n", err)
+		os.Exit(1)
+	}
+	cmd := exec.Command(dockerCli, "push", imageName)
 
-	_, err := cmd.CombinedOutput()
+	_, err = cmd.CombinedOutput()
 
 	return err
 }
