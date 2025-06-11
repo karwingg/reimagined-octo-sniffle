@@ -16,10 +16,10 @@ jobs:
       - uses: aliyun/configure-aliyun-credentials-action@v1
         with:
           role-to-assume: 'acs:ram::5065094485164873:role/acr-notification-policy-role'
-          oidc-provider-arn: 'acs:ram::5065094485164873:oidc-provider/sea-capital-services-github-oidc'
+          oidc-provider-arn: 'acs:ram::5065094485164873:oidc-provider/rytbank-github-oidc'
           audience: 'actions.github.com'
 
-      - uses: sea-capital-services/github-ytldigital-actions/kms-secrets-manager@adhoc-070125
+      - uses: rytbank/github-ytldigital-actions/kms-secrets-manager@adhoc-070125
         with:
           mode: select
           secret_store: TEST-YTL-Pagerduty-Secrets

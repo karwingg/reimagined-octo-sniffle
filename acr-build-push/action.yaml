@@ -55,7 +55,7 @@ runs:
 
     - name: Aliyun Get Account ID
       id: get-aliyun-env
-      uses: sea-capital-services/github-ytldigital-actions/alicloud-rytbank-env@main
+      uses: rytbank/github-ytldigital-actions/alicloud-rytbank-env@main
       with:
         environment: ${{ inputs.environment }}
 

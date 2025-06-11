@@ -123,8 +123,8 @@ jobs:
         with:
           branch: ${{ steps.pr_data2.outputs.branch }}
           commit_message: 'actions: linted terraform configuration for branch ${{ steps.pr_data2.outputs.branch }}'
-          commit_user_name: sea-capital-services-actions
-          commit_user_email: sea-capital-services-actions@rytbank.my
+          commit_user_name: rytbank-actions
+          commit_user_email: rytbank-actions@rytbank.my
 
       - name: Set final commit status
         uses: myrotvorets/set-commit-status-action@master
