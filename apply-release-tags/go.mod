@@ -1,4 +1,4 @@
-module github.com/sea-capital-services/container-images-workflows/apply-release-tags
+module github.com/rytbank/container-images-workflows/apply-release-tags
 
 go 1.24
 

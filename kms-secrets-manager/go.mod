@@ -1,4 +1,4 @@
-module github.com/sea-capital-services/github-ytldigital-actions/acr-notification-policy
+module github.com/rytbank/github-ytldigital-actions/acr-notification-policy
 
 go 1.24
 
