@@ -131,13 +131,13 @@ jobs:
       loan_channelling_result: ${{ steps.get-versions.outputs.loan-channelling_result }}
       loan_management_result: ${{ steps.get-versions.outputs.loan-management_result }}
       martech_result: ${{ steps.get-versions.outputs.martech_result }}
-      notification_result: ${{ steps.get-versions.outputs.notification_result }}
       payments_result: ${{ steps.get-versions.outputs.payments-platform_result }}
       phone_number_verification_result: ${{ steps.get-versions.outputs.phone-number-verification_result }}
       reward_result: ${{ steps.get-versions.outputs.reward_result }}
       split_expenses_result: ${{ steps.get-versions.outputs.split-expenses_result }}
       transaction_result: ${{ steps.get-versions.outputs.transaction_result }}
       transfer_scheduler_result: ${{ steps.get-versions.outputs.transfer-scheduler_result }}
+      zendesk_result: ${{ steps.get-versions.outputs.zendesk-backend_result }}
       whitelist_result: ${{ steps.get-versions.outputs.whitelist_result }}
     steps:
       - name: Checkout repository with specific tag
@@ -259,13 +259,13 @@ jobs:
             const loanChannellingVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.loan_channelling_result }}');
             const loanManagementVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.loan_management_result }}');
             const martechVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.martech_result }}');
-            const notificationVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.notification_result }}');
             const paymentVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.payments_result }}');
             const pnvVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.phone_number_verification_result }}');
             const rewardVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.reward_result }}');
             const splitExpenseVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.split_expenses_result }}');
             const transactionVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.transaction_result }}');
             const transferSchedulerVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.transfer_scheduler_result }}');
+            const zendeskVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.zendesk_result }}');
             const whitelistVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.whitelist_result }}');
 
             // Function to process results from any service
@@ -297,13 +297,13 @@ jobs:
               ...processResults(loanManagementVersions, 'Loan Management'),
               ...processResults(martechVersions, 'Martech'),
               ...processResults(authenticationVersions, 'Authentication'),
-              ...processResults(notificationVersions, 'Notification'),
               ...processResults(paymentVersions, 'Payments'),
               ...processResults(pnvVersions, 'Phone Number'),
               ...processResults(rewardVersions, 'Reward'),
               ...processResults(splitExpenseVersions, 'Split Expense'),
               ...processResults(transactionVersions, 'Transaction'),
               ...processResults(transferSchedulerVersions, 'Transfer Scheduler'),
+              ...processResults(zendeskVersions, 'Zendesk'),
               ...processResults(whitelistVersions, 'Whitelist')
               // Add more results here as needed
 
