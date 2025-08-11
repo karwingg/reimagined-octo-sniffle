@@ -124,6 +124,7 @@ jobs:
       anti_money_laundering_result: ${{ steps.get-versions.outputs.anti-money-laundering_result }}
       assistant_engine_result: ${{ steps.get-versions.outputs.assistant-engine_result }}
       authentication_result: ${{ steps.get-versions.outputs.authentication_result }}
+      bill_payments_result: ${{ steps.get-versions.outputs.bill_payments_result }}
       business_result: ${{ steps.get-versions.outputs.business_result }}
       card_result: ${{ steps.get-versions.outputs.card_result }}
       customer_result: ${{ steps.get-versions.outputs.customer_result }}
@@ -252,6 +253,7 @@ jobs:
             const antiMoneyLaunderingVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.anti_money_laundering_result }}');
             const assistantEngineVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.assistant_engine_result }}');
             const authenticationVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.authentication_result }}');
+            const billPaymentsVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.bill_payments_result }}');
             const businessVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.business_result }}');
             const cardVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.card_result }}');
             const customerVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.customer_result }}');
@@ -290,6 +292,7 @@ jobs:
               ...processResults(assistantEngineVersions, 'Assistant Engine'),
               ...processResults(authenticationVersions, 'Authentication'),
               ...processResults(businessVersions, 'Business'),
+              ...processResults(billPaymentsVersions, 'Bill Payments'),
               ...processResults(cardVersions, 'Card'),
               ...processResults(customerVersions, 'Customer'),
               ...processResults(depositVersions, 'Deposit'),
