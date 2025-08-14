@@ -124,7 +124,7 @@ jobs:
       anti_money_laundering_result: ${{ steps.get-versions.outputs.anti-money-laundering_result }}
       assistant_engine_result: ${{ steps.get-versions.outputs.assistant-engine_result }}
       authentication_result: ${{ steps.get-versions.outputs.authentication_result }}
-      bill_payments_result: ${{ steps.get-versions.outputs.bill_payments_result }}
+      bill_payments_result: ${{ steps.get-versions.outputs.bill-payments_result }}
       business_result: ${{ steps.get-versions.outputs.business_result }}
       card_result: ${{ steps.get-versions.outputs.card_result }}
       customer_result: ${{ steps.get-versions.outputs.customer_result }}
@@ -134,12 +134,13 @@ jobs:
       martech_result: ${{ steps.get-versions.outputs.martech_result }}
       payments_result: ${{ steps.get-versions.outputs.payments-platform_result }}
       phone_number_verification_result: ${{ steps.get-versions.outputs.phone-number-verification_result }}
+      retail_direct_lending_result: ${{ steps.get-versions.outputs.retail-direct-lending_result }}
       reward_result: ${{ steps.get-versions.outputs.reward_result }}
       split_expenses_result: ${{ steps.get-versions.outputs.split-expenses_result }}
       transaction_result: ${{ steps.get-versions.outputs.transaction_result }}
       transfer_scheduler_result: ${{ steps.get-versions.outputs.transfer-scheduler_result }}
-      zendesk_result: ${{ steps.get-versions.outputs.zendesk-backend_result }}
       whitelist_result: ${{ steps.get-versions.outputs.whitelist_result }}
+      zendesk_result: ${{ steps.get-versions.outputs.zendesk-backend_result }}
     steps:
       - name: Checkout repository with specific tag
         uses: actions/checkout@v4
@@ -263,12 +264,13 @@ jobs:
             const martechVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.martech_result }}');
             const paymentVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.payments_result }}');
             const pnvVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.phone_number_verification_result }}');
+            const retailDirectLendingVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.retail_direct_lending_result }}');
             const rewardVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.reward_result }}');
-            const splitExpenseVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.split_expenses_result }}');
+            const splitExpensesVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.split_expenses_result }}');
             const transactionVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.transaction_result }}');
             const transferSchedulerVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.transfer_scheduler_result }}');
-            const zendeskVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.zendesk_result }}');
             const whitelistVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.whitelist_result }}');
+            const zendeskVersions = safeParseOutput('${{ needs.checkout-repositories.outputs.zendesk_result }}');
 
             // Function to process results from any service
             function processResults(results, serviceName) {
@@ -302,12 +304,13 @@ jobs:
               ...processResults(authenticationVersions, 'Authentication'),
               ...processResults(paymentVersions, 'Payments'),
               ...processResults(pnvVersions, 'Phone Number'),
+              ...processResults(retailDirectLendingVersions, 'Retail Direct Lending (Credit Financing)'),
               ...processResults(rewardVersions, 'Reward'),
-              ...processResults(splitExpenseVersions, 'Split Expense'),
+              ...processResults(splitExpensesVersions, 'Split Expenses'),
               ...processResults(transactionVersions, 'Transaction'),
               ...processResults(transferSchedulerVersions, 'Transfer Scheduler'),
-              ...processResults(zendeskVersions, 'Zendesk'),
-              ...processResults(whitelistVersions, 'Whitelist')
+              ...processResults(whitelistVersions, 'Whitelist'),
+              ...processResults(zendeskVersions, 'Zendesk')
               // Add more results here as needed
 
             ];
