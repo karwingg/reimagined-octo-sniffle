@@ -32,7 +32,15 @@ outputs:
   acr_shared_id:
     description: "Aliyun Container Registry ID"
     value: ${{ steps.get-aliyun-env.outputs.acr_shared_id }}
-
+  kafka_prometheus_url:
+    description: ""
+    value: ${{ steps.get-aliyun-env.outputs.kafka_prometheus_url }}
+  mbs_kafka_instance_id:
+    description: ""
+    value: ${{ steps.get-aliyun-env.outputs.mbs_kafka_instance_id }}
+  cbs_kafka_instance_id:
+    description: ""
+    value: ${{ steps.get-aliyun-env.outputs.cbs_kafka_instance_id }}
 
 runs:
   using: composite
