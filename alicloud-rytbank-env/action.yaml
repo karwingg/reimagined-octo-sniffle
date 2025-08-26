@@ -53,6 +53,9 @@ runs:
           ACR_SHARED_URL="mydb-sharedacr-nonprod-registry-vpc.ap-southeast-3.cr.aliyuncs.com"
           ACR_SHARED_PUBLIC_URL="mydb-sharedacr-nonprod-registry.ap-southeast-3.cr.aliyuncs.com"
           ACR_SHARED_ID="cri-ut1rcgh41krvv2mh"
+          KAFKA_PROMETHEUS_URL="http://ap-southeast-3.arms.aliyuncs.com:9090/api/v1/prometheus/dc7dc1cdf945b1025dc27cf252e23/5991887846825079/cloud-product-kafka/ap-southeast-3"
+          MBS_KAFKA_INSTANCE_ID="alikafka_post_public_intl-sg-r0v3pxks603"
+          CBS_KAFKA_INSTANCE_ID="alikafka_post_public_intl-sg-8lb3q2zul09"
         elif [ "$ENVIRONMENT" == "test" ]; then
           ENV="test"
           ACCOUNT_ID=5064591118036390
@@ -64,6 +67,9 @@ runs:
           ACR_SHARED_URL="mydb-sharedacr-nonprod-registry-vpc.ap-southeast-3.cr.aliyuncs.com"
           ACR_SHARED_PUBLIC_URL="mydb-sharedacr-nonprod-registry.ap-southeast-3.cr.aliyuncs.com"
           ACR_SHARED_ID="cri-ut1rcgh41krvv2mh"
+          KAFKA_PROMETHEUS_URL="http://ap-southeast-3.arms.aliyuncs.com:9090/api/v1/prometheus/71c0dee3f1c51ecc8a7f18988ea34c2/5064591118036390/cloud-product-kafka/ap-southeast-3"
+          MBS_KAFKA_INSTANCE_ID="alikafka_pre_public_intl-sg-dza3epq9a02"
+          CBS_KAFKA_INSTANCE_ID="alikafka_pre_public_intl-sg-5r53dukcn06"
         elif [ "$ENVIRONMENT" == "pre-production" ]; then
           ENV="preprod"
           ACCOUNT_ID=5866510413878551
@@ -86,6 +92,9 @@ runs:
           ACR_SHARED_URL="shared-prod-acr-registry-vpc.ap-southeast-3.cr.aliyuncs.com"
           ACR_SHARED_PUBLIC_URL="shared-prod-acr-registry.ap-southeast-3.cr.aliyuncs.com"
           ACR_SHARED_ID="cri-phi7sl35r6699djf"
+          KAFKA_PROMETHEUS_URL="http://ap-southeast-3.arms.aliyuncs.com:9090/api/v1/prometheus/c5511ca1f509187ab5d51d5a5dad8c/5657091118866684/cloud-product-kafka/ap-southeast-3"
+          MBS_KAFKA_INSTANCE_ID="alikafka_pre_public_intl-sg-ju33vaqmp03"
+          CBS_KAFKA_INSTANCE_ID="alikafka_pre_public_intl-sg-8lb3vaqmo02"
         elif [ "$ENVIRONMENT" == "dr-production" ]; then
           ENV="dr-prod"
           ACCOUNT_ID=5657091118866684
@@ -97,11 +106,13 @@ runs:
           ACR_SHARED_URL="dr-shared-prod-acr-registry-vpc.ap-southeast-1.cr.aliyuncs.com"
           ACR_SHARED_PUBLIC_URL="dr-shared-prod-acr-registry.ap-southeast-1.cr.aliyuncs.com"
           ACR_SHARED_ID="cri-pd3ed4x8pvqh6gn2"
+          KAFKA_PROMETHEUS_URL="http://ap-southeast-1.arms.aliyuncs.com:9090/api/v1/prometheus/c5511ca1f509187ab5d51d5a5dad8c/5657091118866684/cloud-product-kafka/ap-southeast-1"
+          MBS_KAFKA_INSTANCE_ID="alikafka_pre_public_intl-sg-ju33w3fld02"
+          CBS_KAFKA_INSTANCE_ID="alikafka_pre_public_intl-sg-ju33w2ae701"
         else
           echo >&2 "ERROR: Invalid environment input. Valid inputs (all lowercased) are: (development, test, pre-production, production and dr-production)."
           exit 1
         fi
-
 
         echo "env=$ENV" >> $GITHUB_OUTPUT
         echo "account_id=$ACCOUNT_ID" >> $GITHUB_OUTPUT
@@ -113,6 +124,9 @@ runs:
         echo "acr_shared_url=$ACR_SHARED_URL" >> $GITHUB_OUTPUT
         echo "acr_shared_public_url=$ACR_SHARED_PUBLIC_URL" >> $GITHUB_OUTPUT
         echo "acr_shared_id=$ACR_SHARED_URL" >> $GITHUB_OUTPUT
+        echo "kafka_prometheus_url=$KAFKA_PROMETHEUS_URL" >> $GITHUB_OUTPUT
+        echo "mbs_kafka_instance_id=$MBS_KAFKA_INSTANCE_ID" >> $GITHUB_OUTPUT
+        echo "cbs_kafka_instance_id=$CBS_KAFKA_INSTANCE_ID" >> $GITHUB_OUTPUT
 
         echo "ENV=$ENV" >> $GITHUB_ENV
         echo "ACCOUNT_ID=$ACCOUNT_ID" >> $GITHUB_ENV
@@ -124,3 +138,6 @@ runs:
         echo "ACR_SHARED_URL=$ACR_SHARED_URL" >> $GITHUB_ENV
         echo "ACR_SHARED_PUBLIC_URL=$ACR_SHARED_PUBLIC_URL" >> $GITHUB_ENV
         echo "ACR_SHARED_ID=$ACR_SHARED_URL" >> $GITHUB_ENV
+        echo "KAFKA_PROMETHEUS_URL=$KAFKA_PROMETHEUS_URL" >> $GITHUB_ENV
+        echo "MBS_KAFKA_INSTANCE_ID=$MBS_KAFKA_INSTANCE_ID" >> $GITHUB_ENV
+        echo "CBS_KAFKA_INSTANCE_ID=$CBS_KAFKA_INSTANCE_ID" >> $GITHUB_ENV
