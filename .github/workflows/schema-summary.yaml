@@ -12,6 +12,11 @@ on:
         description: 'The name of the repository to write summary to'
         required: true
         type: string
+      mapping_table_path:
+        description: 'Path to the mapping table file within the repository (kubernetes file | repository name)'
+        required: false
+        default: "schema/service-mappings.txt"
+        type: string
 
 jobs:
   get-latest-schema-info:
@@ -37,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: get-latest-schema-info
     outputs:
-      app_files: ${{ steps.list-files.outputs.app_files }}
+      app_files: ${{ steps.read-mapping-table.outputs.app_files }}
       repo_tags: ${{ steps.extract-tags.outputs.repo_tags }}
 
     steps:
@@ -47,8 +52,8 @@ jobs:
           token: ${{ secrets.READ_GITHUB_REPOS_TOKEN }}
           repository: rytbank/${{ inputs.kube_repo }}
 
-      - name: List app files with GitHub Script
-        id: list-files
+      - name: Read mapping table and prepare file list
+        id: read-mapping-table
         uses: actions/github-script@v7
         with:
           script: |
@@ -59,24 +64,40 @@ jobs:
             const exclusions = '${{ inputs.excluded_files }}'.split(',');
             console.log(`Excluding files: ${exclusions.join(', ')}`);
             
-            // Read all YAML files from apps directory
-            const appsDir = path.join(process.cwd(), 'apps');
-            const files = fs.readdirSync(appsDir)
-              .filter(file => file.endsWith('.yaml'))
-              .map(file => path.basename(file, '.yaml'))
-              .filter(file => !exclusions.includes(file));
+            // Read the mapping table
+            const mappingTablePath = '${{ inputs.mapping_table_path }}';
+            console.log(`Reading mapping table from: ${mappingTablePath}`);
             
-            console.log(`Found files: ${files.join(', ')}`);
+            let mappingData = [];
+            try {
+              const mappingContent = fs.readFileSync(mappingTablePath, 'utf8');
+              const lines = mappingContent.split('\n').filter(line => line.trim() && !line.startsWith('#'));
+              
+              // Skip header line and parse the mapping
+              for (let i = 1; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (line) {
+                  const [kubernetesFile, repositoryName] = line.split('|').map(item => item.trim());
+                  if (kubernetesFile && repositoryName && !exclusions.includes(repositoryName)) {
+                    mappingData.push({
+                      kubernetesFile: kubernetesFile,
+                      repositoryName: repositoryName
+                    });
+                  }
+                }
+              }
+            } catch (error) {
+              console.error(`Error reading mapping table: ${error.message}`);
+              core.setFailed(`Failed to read mapping table: ${error.message}`);
+              return;
+            }
             
-            // Create YAML structure
-            const yamlContent = `files:\n${files.map(file => `  - ${file}`).join('\n')}`;
-            fs.writeFileSync('/tmp/app_files.yaml', yamlContent);
+            console.log(`Found ${mappingData.length} mappings:`, mappingData);
             
-            console.log(JSON.stringify(files));
             // Set output
-            core.setOutput('app_files', JSON.stringify(files));
+            core.setOutput('app_files', JSON.stringify(mappingData));
 
-      - name: Extract tags from files
+      - name: Extract tags from Kubernetes files
         uses: mikefarah/yq@master
         id: extract-tags
         with:
@@ -84,12 +105,39 @@ jobs:
             # Create empty array for repositories
             echo "[]" > /tmp/repo_tags.json
             
-            # Process each app file to extract tags
-            for repo in $(echo '${{ steps.list-files.outputs.app_files }}' | yq -p=json -o=csv '.[]'); do
-              if [ -f "apps/$repo.yaml" ]; then
+            # Get the mappings array and iterate through indices
+            mappings='${{ steps.read-mapping-table.outputs.app_files }}'
+            echo "Mappings JSON: $mappings"
+            
+            # Get the length of the array
+            length=$(echo "$mappings" | yq -p=json 'length')
+            echo "Number of mappings: $length"
+            
+            # Process each mapping entry by index
+            for i in $(seq 0 $((length-1))); do
+              # Extract individual mapping object by index
+              kube_file=$(echo "$mappings" | yq -p=json ".[$i].kubernetesFile")
+              repo_name=$(echo "$mappings" | yq -p=json ".[$i].repositoryName")
+              
+              echo "Processing: Kubernetes file '$kube_file' -> Repository '$repo_name'"
+              
+              if [ -f "apps/$kube_file" ]; then
                 # Extract tag using yq
                 # document index == 1 due to first index is commonEnv
-                tag=$(yq 'select(document_index == 1).values.containers[0].image.tag' "apps/$repo.yaml")
+                # tag=$(yq 'select(document_index == 1).values.containers[0].image.tag' "apps/$kube_file")
+
+                has_env_common=$(yq 'select(document_index == 0) | has("template") and (.template | has("envCommon"))' "apps/$kube_file" 2>/dev/null | head -n1)
+
+                if [ "$has_env_common" = "true" ]; then
+                  # First document has envCommon, read from index 1
+                  # Use eval-all to properly resolve YAML anchors
+                  tag=$(yq 'select(document_index == 1).values.containers[0].image.tag' "apps/$kube_file")
+                  echo "Reading from document index 1 (envCommon found in index 0)"
+                else
+                  # First document doesn't have envCommon, read from index 0
+                  tag=$(yq 'select(document_index == 0).values.containers[0].image.tag' "apps/$kube_file")
+                  echo "Reading from document index 0 (no envCommon found)"
+                fi
             
                 # Clean the tag value - make sure to handle quotes and whitespaces
                 # This removes both develop- and release- prefixes
@@ -99,7 +147,9 @@ jobs:
                 echo "Original tag: '$tag', Cleaned tag: '$cleaned_tag'"
 
                 # Create a new entry and append to array
-                yq -i '. += [{"repository": "'$repo'", "tag": "'$cleaned_tag'"}]' /tmp/repo_tags.json
+                yq -i '. += [{"repository": "'$repo_name'", "tag": "'$cleaned_tag'", "kubernetesFile": "'$kube_file'"}]' /tmp/repo_tags.json
+              else
+                echo "Warning: Kubernetes file 'apps/$kube_file' not found"
               fi
             done
             
@@ -586,5 +636,3 @@ jobs:
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
           commit_message: "Update latest schema summary"
-
-            
