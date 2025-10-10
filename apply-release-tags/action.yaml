@@ -39,20 +39,29 @@ runs:
 
     - shell: bash
       id: run-apply-release-tags
+      env:
+        INPUT_REGION: ${{ inputs.region }}
+        INPUT_INSTANCEID: ${{ inputs.instanceId }}
+        INPUT_REPONAMESPACE: ${{ inputs.repoNamespace }}
+        INPUT_SHARED_PROD_URL: ${{ inputs.shared_prod_url }}
+        INPUT_REPONAME: ${{ inputs.repoName }}
+        INPUT_COMMITHASH: ${{ inputs.commitHash }}
       run: |
-        cmd="./apply-release-tags \
-          --accessKeyId ${{ secrets.ACR_REPLICATION_ACCESS_KEY_ID }} \
-          --accessKeySecret ${{ secrets.ACR_REPLICATION_ACCESS_KEY_SECRET }} \
-          --region ${{ inputs.region }}
-          --instanceId ${{ inputs.instanceId }}
-          --repoNamespaceName ${{ inputs.repoNamespace }}
-          --containerRegistryUrl ${{ inputs.shared_prod_url }}
-          --registryUserName ${{ secrets.ACR_REPLICATION_REGISTRY_USERNAME }} \
-          --registryPassword ${{ secrets.ACR_REPLICATION_REGISTRY_PASSWORD }} \
-          --repoToRelease ${{ inputs.repoName }}"
+        cmd=(
+          ./apply-release-tags
+          --accessKeyId "$ACR_ACCESS_KEY_ID"
+          --accessKeySecret "$ACR_ACCESS_KEY_SECRET"
+          --region "$INPUT_REGION"
+          --instanceId "$INPUT_INSTANCEID"
+          --repoNamespaceName "$INPUT_REPONAMESPACE"
+          --containerRegistryUrl "$INPUT_SHARED_PROD_URL"
+          --registryUserName "$ACR_REGISTRY_USERNAME"
+          --registryPassword "$ACR_REGISTRY_PASSWORD"
+          --repoToRelease "$INPUT_REPONAME"
+        )
 
-        if [ "${{ inputs.commitHash }}" != "" ]; then
-          cmd="$cmd --commitHash ${{ github.event.inputs.commitHash }}"
+        if [[ -n "$INPUT_COMMITHASH" ]]; then
+          cmd+=(--commitHash "$INPUT_COMMITHASH")
         fi
-      
-        eval $cmd
+
+        "${cmd[@]}"

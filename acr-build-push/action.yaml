@@ -69,6 +69,7 @@ runs:
         ACR_NAMESPACE: ${{ inputs.acr_namespace }}
         ACR_SHARED_URL: ${{ inputs.runs_on != 'ubuntu-latest' && steps.get-aliyun-env.outputs.shared_acr_public_url || steps.get-aliyun-env.outputs.shared_acr_url }}
         ACR_SHARED_ID: ${{ steps.get-aliyun-env.outputs.acr_shared_id }}
+        FORCE_BOOL: ${{ inputs.force }}
       run: |
         if [ -z "${IMAGE_TAG}" ]; then
           IMAGE_TAG="${COMMIT_SHA::7}"
@@ -93,7 +94,7 @@ runs:
         MATCHING_TAGS=$(jq -n --argjson source "${REPO_TAGS_LIST}" --argjson input "${IMAGE_TAGS_LIST}" '[$input[] | select(. as $tag | $source | index($tag))]')
 
         if [ "${MATCHING_TAGS}" != "[]" ]; then
-          echo "[INFO] Tag exists, the platform forces immutability on each image tag. Checking value of force push... force: ${{ inputs.force }}"
+          echo "[INFO] Tag exists, the platform forces immutability on each image tag. Checking value of force push... force: ${FORCE_BOOL}"
           echo "[INFO] Tag exists, skipping ACR push. List of matching tags are: $(echo "${MATCHING_TAGS}" | jq -r 'join(",")'))"
           echo "exists=true" >> "$GITHUB_ENV"
         else
@@ -152,10 +153,12 @@ runs:
       env:
         GITHUB_PACKAGES_USERNAME: ${{ secrets.READ_PACKAGES_USERNAME }}
         GITHUB_PACKAGES_TOKEN: ${{ secrets.READ_PACKAGES_TOKEN }}
+        INPUT_PLATFORM: ${{ inputs.platform }}
+        INPUT_EXTRA_BUILD_ARGS: ${{ inputs.extra_build_args }}
       run: |
         ./mvnw --ntp spring-boot:build-image \
-          -Dspring-boot.build-image.imagePlatform=${{ inputs.platforms }} \
+          -Dspring-boot.build-image.imagePlatform="${INPUT_PLATFORM}" \
           -Dspring-boot.build-image.imageName=${{ steps.setup-image.outputs.image }} \
           -Dspring-boot.build-image.publish=true \
           -Dspring-boot.build-image.pullPolicy=IF_NOT_PRESENT \
-          ${{ inputs.extra_build_args }}
+          ${INPUT_EXTRA_BUILD_ARGS:-}
