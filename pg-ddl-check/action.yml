@@ -1,0 +1,87 @@
+name: 'PostgreSQL DDL Safety Check'
+description: 'Check PostgreSQL DDL migrations for unsafe operations using custom rules'
+author: 'YTL Digital'
+
+inputs:
+  sql-files:
+    description: 'Glob pattern for SQL files to check (e.g., "migrations/*.sql")'
+    required: true
+  config-file:
+    description: 'Path to ddlcheck configuration file'
+    required: false
+    default: '.ddlcheck.toml'
+  fail-on-error:
+    description: 'Whether to fail the action if unsafe DDL is detected'
+    required: false
+    default: 'true'
+
+outputs:
+  violations:
+    description: 'Number of violations found'
+    value: ${{ steps.check.outputs.violations }}
+  status:
+    description: 'Check status (passed/failed)'
+    value: ${{ steps.check.outputs.status }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+    
+    - name: Install ddlcheck
+      shell: bash
+      run: |
+        pip install ddlcheck
+    
+    - name: Copy custom checks
+      shell: bash
+      run: |
+        cp -r ${{ github.action_path }}/custom_checks ${{ runner.temp }}/custom_checks
+    
+    - name: Run DDL safety checks
+      id: check
+      shell: bash
+      env:
+        SQL_FILES: ${{ inputs.sql-files }}
+        CONFIG_FILE: ${{ inputs.config-file }}
+        FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
+      run: |
+        export PYTHONPATH="${{ runner.temp }}:$PYTHONPATH"
+        
+        violations=0
+        status="passed"
+        
+        # Run ddlcheck on all matching SQL files
+        for file in $SQL_FILES; do
+          if [ -f "$file" ]; then
+            echo "Checking $file..."
+            if [ -f "$CONFIG_FILE" ]; then
+              if ! ddlcheck check --config "$CONFIG_FILE" "$file"; then
+                violations=$((violations + 1))
+                status="failed"
+              fi
+            else
+              if ! ddlcheck check "$file"; then
+                violations=$((violations + 1))
+                status="failed"
+              fi
+            fi
+          fi
+        done
+        
+        echo "violations=$violations" >> $GITHUB_OUTPUT
+        echo "status=$status" >> $GITHUB_OUTPUT
+        
+        if [ "$status" = "failed" ] && [ "$FAIL_ON_ERROR" = "true" ]; then
+          echo "❌ Found $violations unsafe DDL operations"
+          exit 1
+        else
+          echo "✅ DDL safety check completed with $violations violations"
+        fi
+
+branding:
+  icon: 'shield'
+  color: 'blue'

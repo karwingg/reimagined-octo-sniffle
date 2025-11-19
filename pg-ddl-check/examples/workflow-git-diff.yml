@@ -1,0 +1,132 @@
+# Example: Check Only Changed SQL Files in Pull Requests
+# This workflow demonstrates how to use git diff to check only modified SQL files
+# Copy this to .github/workflows/ddl-check-pr.yml in your repository
+
+name: DDL Check - Changed Files Only
+
+on:
+  pull_request:
+    branches:
+      - main
+      - master
+      - develop
+
+jobs:
+  check-changed-sql:
+    name: Check Changed SQL Files
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Fetch all history for accurate git diff
+      
+      - name: Get changed SQL files
+        id: changed-files
+        run: |
+          echo "🔍 Finding changed SQL files..."
+          
+          # Get list of changed SQL files between base and HEAD
+          CHANGED_FILES=$(git diff --name-only --diff-filter=ACMR \
+            origin/${{ github.base_ref }}...HEAD | grep '\.sql$' || echo "")
+          
+          # Convert newlines to spaces for GitHub Actions input
+          FILES_LIST=$(echo "$CHANGED_FILES" | tr '\n' ' ' | xargs)
+          
+          # Count files
+          if [ -n "$CHANGED_FILES" ]; then
+            FILE_COUNT=$(echo "$CHANGED_FILES" | wc -l | xargs)
+          else
+            FILE_COUNT=0
+          fi
+          
+          # Set outputs
+          echo "files=$FILES_LIST" >> $GITHUB_OUTPUT
+          echo "count=$FILE_COUNT" >> $GITHUB_OUTPUT
+          
+          # Log results
+          if [ -n "$FILES_LIST" ]; then
+            echo "✅ Found $FILE_COUNT changed SQL file(s):"
+            echo "$CHANGED_FILES"
+          else
+            echo "ℹ️ No SQL files changed in this PR"
+          fi
+      
+      - name: Check SQL files for unsafe DDL
+        if: steps.changed-files.outputs.files != ''
+        id: ddl-check
+        uses: ytldigital/github-ytldigital-actions/pg-ddl-check@main
+        with:
+          sql-files: ${{ steps.changed-files.outputs.files }}
+          config-file: '.ddlcheck.toml'
+          fail-on-error: 'true'
+      
+      - name: Comment on PR with results
+        if: always() && steps.changed-files.outputs.files != '' && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const status = '${{ steps.ddl-check.outputs.status }}';
+            const violations = '${{ steps.ddl-check.outputs.violations }}';
+            const fileCount = '${{ steps.changed-files.outputs.count }}';
+            
+            let body = '### 🔍 DDL Safety Check Results\n\n';
+            body += `**Files checked:** ${fileCount}\n`;
+            body += `**Status:** ${status === 'passed' ? '✅ Passed' : '❌ Failed'}\n`;
+            body += `**Violations:** ${violations}\n\n`;
+            
+            if (status === 'failed') {
+              body += '⚠️ **Unsafe DDL operations detected!**\n\n';
+              body += 'Please review the violations in the [action logs](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) ';
+              body += 'and update your migrations to use safe patterns.\n\n';
+              body += '📖 See the [migration guide](https://github.com/ytldigital/github-ytldigital-actions/tree/main/pg-ddl-check#examples) for safe patterns.';
+            } else {
+              body += '✅ All SQL migrations follow safe patterns!';
+            }
+            
+            // Find existing comment
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            
+            const botComment = comments.find(comment => 
+              comment.user.type === 'Bot' && 
+              comment.body.includes('DDL Safety Check Results')
+            );
+            
+            // Update or create comment
+            if (botComment) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: botComment.id,
+                body: body
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body: body
+              });
+            }
+      
+      - name: Add job summary
+        if: always() && steps.changed-files.outputs.files != ''
+        run: |
+          echo "### 🔍 DDL Safety Check Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Files Checked:** ${{ steps.changed-files.outputs.count }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status:** ${{ steps.ddl-check.outputs.status }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Violations:** ${{ steps.ddl-check.outputs.violations }}" >> $GITHUB_STEP_SUMMARY
+      
+      - name: Skip message
+        if: steps.changed-files.outputs.files == ''
+        run: |
+          echo "ℹ️ No SQL files changed - skipping DDL check"
+          echo "### ℹ️ DDL Check Skipped" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "No SQL files were changed in this pull request." >> $GITHUB_STEP_SUMMARY
