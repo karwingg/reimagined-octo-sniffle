@@ -181,9 +181,9 @@ ADD CONSTRAINT unique_email
 UNIQUE (email);
 ```
 
-**Problem**: This validates all existing rows immediately, locking the table.
+**Problem**: This validates all existing rows immediately, locking the table and potentially causing prolonged downtime on large or hot tables.
 
-### ✅ Safe: Creating Unique Constraint with NOT VALID
+### ✅ Safe Option 1: Creating Unique Constraint with NOT VALID
 
 ```sql
 -- Step 1: Add constraint without validation
@@ -192,9 +192,21 @@ ADD CONSTRAINT unique_email
 UNIQUE (email) 
 NOT VALID;
 
--- Step 2: Validate separately
+-- Step 2: Validate separately (during low-traffic period)
 ALTER TABLE users 
 VALIDATE CONSTRAINT unique_email;
+```
+
+### ✅ Safe Option 2: Create Unique Index Concurrently
+
+```sql
+-- Step 1: Create unique index concurrently (doesn't block writes)
+CREATE UNIQUE INDEX CONCURRENTLY idx_users_email ON users(email);
+
+-- Step 2: Add constraint using the existing index
+ALTER TABLE users 
+ADD CONSTRAINT unique_email 
+UNIQUE USING INDEX idx_users_email;
 ```
 
 ## How It Works

@@ -56,13 +56,17 @@ class AddUniqueConstraintCheck(Check):
                                 issues.append(
                                     Issue(
                                         check_id=self.id,
-                                        message=f"UNIQUE constraint added to table '{table_name}' without NOT VALID",
+                                        message=f"UNIQUE constraint added to table '{table_name}' without NOT VALID - locks the table and may cause prolonged downtime on large or hot tables",
                                         line=line,
                                         severity=self.severity,
                                         suggestion=(
-                                            "Add NOT VALID to the constraint, then validate separately:\n"
-                                            "ALTER TABLE ... ADD CONSTRAINT ... UNIQUE (...) NOT VALID;\n"
-                                            "ALTER TABLE ... VALIDATE CONSTRAINT ...;"
+                                            "Use one of these safer alternatives:\n\n"
+                                            "Option 1: Add constraint with NOT VALID, then validate separately:\n"
+                                            "  ALTER TABLE ... ADD CONSTRAINT ... UNIQUE (...) NOT VALID;\n"
+                                            "  ALTER TABLE ... VALIDATE CONSTRAINT ...;\n\n"
+                                            "Option 2: Create unique index concurrently, then add constraint using the index:\n"
+                                            "  CREATE UNIQUE INDEX CONCURRENTLY idx_name ON table_name(column);\n"
+                                            "  ALTER TABLE table_name ADD CONSTRAINT constraint_name UNIQUE USING INDEX idx_name;"
                                         ),
                                         context={"table": table_name, "constraint_type": "UNIQUE"}
                                     )
@@ -79,12 +83,13 @@ class AddUniqueConstraintCheck(Check):
                         issues.append(
                             Issue(
                                 check_id=self.id,
-                                message=f"Table '{table_name}' created with UNIQUE constraint",
+                                message=f"Table '{table_name}' created with UNIQUE constraint - may cause issues with large initial datasets",
                                 line=line,
                                 severity=SeverityLevel.LOW,
                                 suggestion=(
-                                    "For large initial datasets, consider creating the table first, "
-                                    "adding data, then adding the UNIQUE constraint with NOT VALID"
+                                    "For large initial datasets, consider creating the table first, adding data, then:\n"
+                                    "  Option 1: Add constraint with NOT VALID and validate separately\n"
+                                    "  Option 2: Create unique index concurrently, then add constraint using the index"
                                 ),
                                 context={"table": table_name, "constraint_type": "UNIQUE"}
                             )
