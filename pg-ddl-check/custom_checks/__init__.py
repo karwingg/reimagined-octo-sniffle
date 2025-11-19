@@ -1,9 +1,10 @@
 """Custom DDL checks for PostgreSQL migrations."""
 
-from .foreign_key_check import check_add_foreign_key
-from .unique_constraint_check import check_create_unique_constraint_not_valid
+from custom_checks.foreign_key_check import AddForeignKeyCheck
+from custom_checks.unique_constraint_check import AddUniqueConstraintCheck
 
 __all__ = [
-    'check_add_foreign_key',
-    'check_create_unique_constraint_not_valid',
+    "AddForeignKeyCheck",
+    "AddUniqueConstraintCheck",
 ]
+

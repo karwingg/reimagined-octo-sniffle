@@ -1,24 +1,26 @@
 # PostgreSQL DDL Safety Check Action
 
-A GitHub Action that validates PostgreSQL DDL migrations for unsafe operations that could cause production issues. This action uses [ddlcheck](https://olirice.github.io/ddlcheck/) with custom rules to detect dangerous database operations.
+A GitHub Action that validates PostgreSQL DDL migrations for unsafe operations that could cause production issues. This action uses the [ddlcheck](https://olirice.github.io/ddlcheck/) library with custom checks to detect dangerous database operations.
 
 ## Features
 
 ### Custom Safety Checks
 
-1. **Foreign Key Constraint Detection**
+This action includes custom check classes that extend ddlcheck:
+
+1. **Foreign Key Constraint Detection** (`AddForeignKeyCheck`)
    - Detects `ALTER TABLE ... ADD CONSTRAINT ... FOREIGN KEY` without `NOT VALID`
    - **Risk**: Adding a foreign key requires a full table scan and exclusive lock, blocking writes
    - **Solution**: Add `NOT VALID` clause, then validate separately with `VALIDATE CONSTRAINT`
 
-2. **Unique Constraint Validation**
+2. **Unique Constraint Validation** (`AddUniqueConstraintCheck`)
    - Detects `ALTER TABLE ... ADD CONSTRAINT ... UNIQUE` without `NOT VALID`
    - **Risk**: Creating a unique constraint validates all existing rows, causing long table locks
    - **Solution**: Use `NOT VALID` to defer validation, then validate during low-traffic period
 
 ### Built-in Checks
 
-This action also includes ddlcheck's built-in safety checks for:
+This action also includes all of ddlcheck's built-in safety checks for:
 - Adding columns with defaults
 - Dropping columns
 - Renaming columns/tables
@@ -134,16 +136,16 @@ jobs:
 Create a `.ddlcheck.toml` file in your repository root to customize checks:
 
 ```toml
-[checks]
-enabled = true
+# Override severity for specific checks if needed
+[severity]
+add_column = "MEDIUM"
+add_foreign_key = "HIGH"
 
-custom_checks = [
-    "custom_checks.foreign_key_check.check_add_foreign_key",
-    "custom_checks.unique_constraint_check.check_create_unique_constraint_not_valid",
-]
-
-min_severity = "LOW"
+# Exclude specific checks if needed
+excluded_checks = ["drop_table"]
 ```
+
+The custom checks (`add_foreign_key` and `add_unique_constraint`) are automatically loaded and available alongside all built-in ddlcheck checks.
 
 ## Examples
 
@@ -197,11 +199,13 @@ VALIDATE CONSTRAINT unique_email;
 
 ## How It Works
 
-1. The action sets up Python and installs ddlcheck
-2. Copies custom check modules to the runner
-3. Scans SQL files matching your glob pattern
-4. Runs both built-in and custom checks
+1. The action sets up Python and installs the ddlcheck library
+2. Copies custom check classes to the runner
+3. Uses a custom entry point script that registers the custom checks with ddlcheck
+4. Scans SQL files matching your glob pattern using the ddlcheck CLI
 5. Reports violations and optionally fails the workflow
+
+The custom checks follow the ddlcheck pattern documented at: https://olirice.github.io/ddlcheck/custom_checks/
 
 ## Best Practices
 
@@ -226,34 +230,51 @@ VALIDATE CONSTRAINT unique_email;
 
 ### Custom Check Structure
 
-Custom checks are Python functions that:
-- Accept SQL string as input
-- Parse SQL using `pglast`
-- Return list of `Check` objects with violations
+Custom checks are Python classes that inherit from `ddlcheck.core.Check` and implement:
+- `id` property: unique identifier
+- `description` property: what the check looks for
+- `severity` property: default severity level
+- `check_statement()` method: analyzes parsed SQL statements
 
 Example:
 ```python
-from ddlcheck import Check, Severity, Suggestion
-from pglast import parse_sql
+from typing import Any, Dict, List
+from ddlcheck.core import Check
+from ddlcheck.models import Issue, SeverityLevel
 
-def my_custom_check(sql: str) -> list[Check]:
-    violations = []
-    tree = parse_sql(sql)
-    # ... analyze tree ...
-    if unsafe_pattern_found:
-        violations.append(
-            Check(
-                severity=Severity.HIGH,
-                message="Unsafe operation detected",
-                suggestion=Suggestion(before=sql, after=safe_sql)
+class MyCustomCheck(Check):
+    @property
+    def id(self) -> str:
+        return "my_custom_check"
+    
+    @property
+    def description(self) -> str:
+        return "Detects unsafe patterns"
+    
+    @property
+    def severity(self) -> SeverityLevel:
+        return SeverityLevel.HIGH
+    
+    def check_statement(self, stmt: Dict[str, Any], line: int) -> List[Issue]:
+        issues = []
+        # ... analyze stmt ...
+        if unsafe_pattern_found:
+            issues.append(
+                Issue(
+                    check_id=self.id,
+                    message="Unsafe operation detected",
+                    line=line,
+                    severity=self.severity,
+                    suggestion="Do this instead...",
+                )
             )
-        )
-    return violations
+        return issues
 ```
 
 ## References
 
 - [ddlcheck Documentation](https://olirice.github.io/ddlcheck/)
+- [ddlcheck Custom Checks Guide](https://olirice.github.io/ddlcheck/custom_checks/)
 - [PostgreSQL Constraint Documentation](https://www.postgresql.org/docs/current/ddl-constraints.html)
 - [PostgreSQL ALTER TABLE](https://www.postgresql.org/docs/current/sql-altertable.html)
 - [Safe PostgreSQL Migrations](https://www.postgresql.org/docs/current/sql-altertable.html#SQL-ALTERTABLE-NOTES)
@@ -265,3 +286,4 @@ MIT
 ## Contributing
 
 Contributions are welcome! Please feel free to submit issues or pull requests.
+

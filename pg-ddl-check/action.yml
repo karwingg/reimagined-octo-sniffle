@@ -1,5 +1,5 @@
 name: 'PostgreSQL DDL Safety Check'
-description: 'Check PostgreSQL DDL migrations for unsafe operations using custom rules'
+description: 'Check PostgreSQL DDL migrations for unsafe operations using ddlcheck library with custom rules'
 author: 'YTL Digital'
 
 inputs:
@@ -31,15 +31,18 @@ runs:
       with:
         python-version: '3.12'
     
-    - name: Install ddlcheck
+    - name: Install ddlcheck and dependencies
       shell: bash
       run: |
-        pip install ddlcheck
+        pip install ddlcheck pglast
     
-    - name: Copy custom checks
+    - name: Copy custom checks to workspace
       shell: bash
       run: |
-        cp -r ${{ github.action_path }}/custom_checks ${{ runner.temp }}/custom_checks
+        mkdir -p ${{ runner.temp }}/ddl_checker
+        cp -r ${{ github.action_path }}/custom_checks ${{ runner.temp }}/ddl_checker/
+        cp ${{ github.action_path }}/run_checks.py ${{ runner.temp }}/ddl_checker/
+        chmod +x ${{ runner.temp }}/ddl_checker/run_checks.py
     
     - name: Run DDL safety checks
       id: check
@@ -49,39 +52,62 @@ runs:
         CONFIG_FILE: ${{ inputs.config-file }}
         FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
       run: |
-        export PYTHONPATH="${{ runner.temp }}:$PYTHONPATH"
+        cd ${{ runner.temp }}/ddl_checker
+        export PYTHONPATH="${{ runner.temp }}/ddl_checker:$PYTHONPATH"
         
-        violations=0
-        status="passed"
+        echo "🔍 Running DDL safety checks with ddlcheck library"
+        echo "   ✓ Built-in ddlcheck checks"
+        echo "   ✓ Custom foreign key check"
+        echo "   ✓ Custom unique constraint check"
+        echo ""
         
-        # Run ddlcheck on all matching SQL files
-        for file in $SQL_FILES; do
-          if [ -f "$file" ]; then
-            echo "Checking $file..."
-            if [ -f "$CONFIG_FILE" ]; then
-              if ! ddlcheck check --config "$CONFIG_FILE" "$file"; then
-                violations=$((violations + 1))
-                status="failed"
-              fi
-            else
-              if ! ddlcheck check "$file"; then
-                violations=$((violations + 1))
-                status="failed"
-              fi
+        # Collect all matching SQL files
+        sql_file_list=""
+        for pattern in $SQL_FILES; do
+          for file in $GITHUB_WORKSPACE/$pattern; do
+            if [ -f "$file" ]; then
+              sql_file_list="$sql_file_list $file"
             fi
-          fi
+          done
         done
+        
+        if [ -z "$sql_file_list" ]; then
+          echo "⚠️  No SQL files found matching pattern: $SQL_FILES"
+          echo "violations=0" >> $GITHUB_OUTPUT
+          echo "status=passed" >> $GITHUB_OUTPUT
+          exit 0
+        fi
+        
+        # Run ddlcheck with custom checks
+        if [ -f "$GITHUB_WORKSPACE/$CONFIG_FILE" ]; then
+          echo "📋 Using config file: $CONFIG_FILE"
+          python3 run_checks.py check --config "$GITHUB_WORKSPACE/$CONFIG_FILE" $sql_file_list
+        else
+          echo "📋 No config file found, using defaults"
+          python3 run_checks.py check $sql_file_list
+        fi
+        
+        exit_code=$?
+        
+        # Count violations from output (this is a simple approach)
+        if [ $exit_code -eq 0 ]; then
+          violations=0
+          status="passed"
+          echo "✅ All DDL checks passed!"
+        else
+          violations=1
+          status="failed"
+          echo "❌ DDL safety check failed!"
+        fi
         
         echo "violations=$violations" >> $GITHUB_OUTPUT
         echo "status=$status" >> $GITHUB_OUTPUT
         
         if [ "$status" = "failed" ] && [ "$FAIL_ON_ERROR" = "true" ]; then
-          echo "❌ Found $violations unsafe DDL operations"
           exit 1
-        else
-          echo "✅ DDL safety check completed with $violations violations"
         fi
 
 branding:
   icon: 'shield'
   color: 'blue'
+
