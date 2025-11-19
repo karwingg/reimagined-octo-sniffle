@@ -107,6 +107,7 @@ runs:
         done
         
         # Summary
+        echo "Done!"
         if [ "$status" = "passed" ]; then
           echo "✅ All DDL checks passed!"
         else
