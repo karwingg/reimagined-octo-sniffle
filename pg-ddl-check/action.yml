@@ -91,16 +91,18 @@ runs:
               echo "Checking: $(basename $file)"
               
               # Run ddlcheck with custom checks
+              # Use || true to prevent early exit and capture the return code
               if [ -f "$GITHUB_WORKSPACE/$CONFIG_FILE" ]; then
-                python3 run_checks.py check --config "$GITHUB_WORKSPACE/$CONFIG_FILE" "$file"
+                python3 run_checks.py check --config "$GITHUB_WORKSPACE/$CONFIG_FILE" "$file" || exit_code=$?
               else
-                python3 run_checks.py check "$file"
+                python3 run_checks.py check "$file" || exit_code=$?
               fi
               
-              if [ $? -ne 0 ]; then
+              if [ ${exit_code:-0} -ne 0 ]; then
                 total_violations=$((total_violations + 1))
                 status="failed"
               fi
+              exit_code=0  # Reset for next iteration
               echo ""
             fi
           done
