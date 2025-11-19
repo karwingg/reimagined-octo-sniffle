@@ -84,11 +84,16 @@ runs:
         # Run ddlcheck on each file separately
         total_violations=0
         status="passed"
+        checked_files=""
         
         for pattern in $SQL_FILES; do
           for file in $GITHUB_WORKSPACE/$pattern; do
             if [ -f "$file" ]; then
               echo "Checking: $(basename $file)"
+              
+              # Add file to checked list
+              relative_path="${file#$GITHUB_WORKSPACE/}"
+              checked_files="${checked_files}- \`${relative_path}\`\n"
               
               # Run ddlcheck with custom checks
               # Use || true to prevent early exit and capture the return code
@@ -115,6 +120,16 @@ runs:
         else
           echo "❌ Found violations in $total_violations file(s)"
         fi
+        
+        # Output to GitHub Step Summary
+        echo "## PostgreSQL DDL Safety Check" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "### Files Checked" >> $GITHUB_STEP_SUMMARY
+        echo -e "$checked_files" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "### Results" >> $GITHUB_STEP_SUMMARY
+        echo "- **Violations:** $total_violations" >> $GITHUB_STEP_SUMMARY
+        echo "- **Status:** $status" >> $GITHUB_STEP_SUMMARY
         
         echo "violations=$total_violations" >> $GITHUB_OUTPUT
         echo "status=$status" >> $GITHUB_OUTPUT
