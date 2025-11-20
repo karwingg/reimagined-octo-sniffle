@@ -1,0 +1,42 @@
+name: Test DDL Check Action
+
+on:
+  pull_request:
+    paths:
+      - 'pg-ddl-check/**'
+  push:
+    branches:
+      - main
+    paths:
+      - 'pg-ddl-check/**'
+
+jobs:
+  test-action:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Test with safe SQL files
+        uses: ./pg-ddl-check
+        with:
+          sql-files: 'pg-ddl-check/examples/safe_*.sql'
+          fail-on-error: 'false'
+      
+      - name: Test with unsafe SQL files (expect failures)
+        id: unsafe-check
+        uses: ./pg-ddl-check
+        continue-on-error: true
+        with:
+          sql-files: 'pg-ddl-check/examples/unsafe_*.sql'
+          fail-on-error: 'true'
+      
+      - name: Verify unsafe SQL was caught
+        if: steps.unsafe-check.outcome == 'failure'
+        run: echo "✅ Unsafe SQL correctly detected!"
+      
+      - name: Fail if unsafe SQL was not caught
+        if: steps.unsafe-check.outcome != 'failure'
+        run: |
+          echo "❌ Unsafe SQL was not detected!"
+          exit 1

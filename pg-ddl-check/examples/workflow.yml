@@ -1,0 +1,54 @@
+# Example GitHub Actions Workflow
+# Copy this to .github/workflows/ddl-check.yml in your repository
+
+name: Database Migration Safety Check
+
+on:
+  pull_request:
+    paths:
+      - 'db/migrations/**/*.sql'
+      - 'migrations/**/*.sql'
+  push:
+    branches:
+      - main
+      - develop
+    paths:
+      - 'db/migrations/**/*.sql'
+      - 'migrations/**/*.sql'
+
+jobs:
+  ddl-safety-check:
+    name: Check DDL Safety
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Run DDL Safety Check
+        id: ddl-check
+        uses: ytldigital/github-ytldigital-actions/pg-ddl-check@main
+        with:
+          sql-files: 'migrations/*.sql'
+          config-file: '.ddlcheck.toml'
+          fail-on-error: 'true'
+      
+      - name: Comment on PR (if violations found)
+        if: failure() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: '⚠️ **Unsafe DDL operations detected!**\n\nPlease review the violations in the action logs and update your migrations to use safe patterns.\n\nSee the [README](https://github.com/ytldigital/github-ytldigital-actions/tree/main/pg-ddl-check) for safe migration examples.'
+            })
+      
+      - name: Summary
+        if: always()
+        run: |
+          echo "### DDL Safety Check Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status**: ${{ steps.ddl-check.outputs.status }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Violations**: ${{ steps.ddl-check.outputs.violations }}" >> $GITHUB_STEP_SUMMARY

@@ -1,0 +1,14 @@
+# DDLCheck Configuration
+# https://olirice.github.io/ddlcheck/configuration/
+
+# Note: Custom checks (AddForeignKeyCheck and AddUniqueConstraintCheck)
+# are automatically loaded through the custom run_checks.py script
+
+# Severity levels: LOW, MEDIUM, HIGH, INFO
+# You can override severity for specific checks if needed
+# [severity]
+# add_column = "MEDIUM"
+
+# You can exclude specific checks if needed
+# excluded_checks = ["drop_table"]
+

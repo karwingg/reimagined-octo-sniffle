@@ -1,0 +1,144 @@
+name: 'PostgreSQL DDL Safety Check'
+description: 'Check PostgreSQL DDL migrations for unsafe operations using ddlcheck library with custom rules'
+author: 'YTL Digital'
+
+inputs:
+  sql-files:
+    description: 'Glob pattern for SQL files to check (e.g., "migrations/*.sql")'
+    required: true
+  config-file:
+    description: 'Path to ddlcheck configuration file'
+    required: false
+    default: '.ddlcheck.toml'
+  fail-on-error:
+    description: 'Whether to fail the action if unsafe DDL is detected'
+    required: false
+    default: 'true'
+
+outputs:
+  violations:
+    description: 'Number of violations found'
+    value: ${{ steps.check.outputs.violations }}
+  status:
+    description: 'Check status (passed/failed)'
+    value: ${{ steps.check.outputs.status }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.12'
+    
+    - name: Install ddlcheck and dependencies
+      shell: bash
+      run: |
+        pip install ddlcheck pglast
+    
+    - name: Copy custom checks to workspace
+      shell: bash
+      run: |
+        mkdir -p ${{ runner.temp }}/ddl_checker
+        cp -r ${{ github.action_path }}/custom_checks ${{ runner.temp }}/ddl_checker/
+        cp ${{ github.action_path }}/run_checks.py ${{ runner.temp }}/ddl_checker/
+        chmod +x ${{ runner.temp }}/ddl_checker/run_checks.py
+    
+    - name: Run DDL safety checks
+      id: check
+      shell: bash
+      env:
+        SQL_FILES: ${{ inputs.sql-files }}
+        CONFIG_FILE: ${{ inputs.config-file }}
+        FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
+      run: |
+        cd ${{ runner.temp }}/ddl_checker
+        export PYTHONPATH="${{ runner.temp }}/ddl_checker:$PYTHONPATH"
+        
+        echo "🔍 Running DDL safety checks with ddlcheck library"
+        echo "   ✓ Built-in ddlcheck checks"
+        echo "   ✓ Custom foreign key check"
+        echo "   ✓ Custom unique constraint check"
+        echo ""
+        
+        # Collect all matching SQL files
+        sql_file_count=0
+        for pattern in $SQL_FILES; do
+          for file in $GITHUB_WORKSPACE/$pattern; do
+            if [ -f "$file" ]; then
+              sql_file_count=$((sql_file_count + 1))
+            fi
+          done
+        done
+        
+        if [ $sql_file_count -eq 0 ]; then
+          echo "⚠️  No SQL files found matching pattern: $SQL_FILES"
+          echo "violations=0" >> $GITHUB_OUTPUT
+          echo "status=passed" >> $GITHUB_OUTPUT
+          exit 0
+        fi
+        
+        echo "Found $sql_file_count SQL file(s) to check"
+        echo ""
+        
+        # Run ddlcheck on each file separately
+        total_violations=0
+        status="passed"
+        checked_files=""
+        
+        for pattern in $SQL_FILES; do
+          for file in $GITHUB_WORKSPACE/$pattern; do
+            if [ -f "$file" ]; then
+              echo "Checking: $(basename $file)"
+              
+              # Add file to checked list
+              relative_path="${file#$GITHUB_WORKSPACE/}"
+              checked_files="${checked_files}- \`${relative_path}\`\n"
+              
+              # Run ddlcheck with custom checks
+              # Use || true to prevent early exit and capture the return code
+              if [ -f "$GITHUB_WORKSPACE/$CONFIG_FILE" ]; then
+                python3 run_checks.py check --config "$GITHUB_WORKSPACE/$CONFIG_FILE" "$file" || exit_code=$?
+              else
+                python3 run_checks.py check "$file" || exit_code=$?
+              fi
+              
+              if [ ${exit_code:-0} -ne 0 ]; then
+                total_violations=$((total_violations + 1))
+                status="failed"
+              fi
+              exit_code=0  # Reset for next iteration
+              echo ""
+            fi
+          done
+        done
+        
+        # Summary
+        echo "Done!"
+        if [ "$status" = "passed" ]; then
+          echo "✅ All DDL checks passed!"
+        else
+          echo "❌ Found violations in $total_violations file(s)"
+        fi
+        
+        # Output to GitHub Step Summary
+        echo "## PostgreSQL DDL Safety Check" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "### Files Checked" >> $GITHUB_STEP_SUMMARY
+        echo -e "$checked_files" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "### Results" >> $GITHUB_STEP_SUMMARY
+        echo "- **Violations:** $total_violations" >> $GITHUB_STEP_SUMMARY
+        echo "- **Status:** $status" >> $GITHUB_STEP_SUMMARY
+        
+        echo "violations=$total_violations" >> $GITHUB_OUTPUT
+        echo "status=$status" >> $GITHUB_OUTPUT
+        
+        if [ "$status" = "failed" ] && [ "$FAIL_ON_ERROR" = "true" ]; then
+          exit 1
+        fi
+
+branding:
+  icon: 'shield'
+  color: 'blue'
+
