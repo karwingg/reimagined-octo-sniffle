@@ -11,6 +11,27 @@ on:
       - 'pg-ddl-check/**'
 
 jobs:
+  integration-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install -r pg-ddl-check/requirements.txt
+
+      - name: Run integration tests
+        working-directory: pg-ddl-check
+        run: |
+          python tests/test_integration.py
+
   test-action:
     runs-on: ubuntu-latest
     steps:

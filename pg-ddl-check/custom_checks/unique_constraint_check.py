@@ -50,7 +50,8 @@ class AddUniqueConstraintCheck(Check):
                     if constraint and hasattr(constraint, 'contype'):
                         if constraint.contype == ConstrType.CONSTR_UNIQUE:
                             # Check if NOT VALID is specified (skip_validation should be True)
-                            if not getattr(constraint, 'skip_validation', False):
+                            # Also check if USING INDEX is used (indexname should be present), which is safe
+                            if not getattr(constraint, 'skip_validation', False) and not getattr(constraint, 'indexname', None):
                                 table_name = stmt.get("AlterTableStmt").relation.relname
                                 
                                 issues.append(
@@ -60,39 +61,16 @@ class AddUniqueConstraintCheck(Check):
                                         line=line,
                                         severity=self.severity,
                                         suggestion=(
-                                            "Use one of these safer alternatives:\n\n"
-                                            "Option 1: Add constraint with NOT VALID, then validate separately:\n"
-                                            "  ALTER TABLE ... ADD CONSTRAINT ... UNIQUE (...) NOT VALID;\n"
-                                            "  ALTER TABLE ... VALIDATE CONSTRAINT ...;\n\n"
-                                            "Option 2: Create unique index concurrently, then add constraint using the index:\n"
-                                            "  CREATE UNIQUE INDEX CONCURRENTLY idx_name ON table_name(column);\n"
-                                            "  ALTER TABLE table_name ADD CONSTRAINT constraint_name UNIQUE USING INDEX idx_name;"
+                                            "Use this safer alternative:\n\n"
+                                            "1. Create unique index concurrently:\n"
+                                            "   CREATE UNIQUE INDEX CONCURRENTLY idx_name ON table_name(column);\n"
+                                            "2. Add constraint using the index:\n"
+                                            "   ALTER TABLE table_name ADD CONSTRAINT constraint_name UNIQUE USING INDEX idx_name;"
                                         ),
                                         context={"table": table_name, "constraint_type": "UNIQUE"}
                                     )
                                 )
 
-        # Check CREATE TABLE with UNIQUE constraints
-        if "CreateStmt" in stmt:
-            create_stmt = stmt["CreateStmt"]
-            table_name = create_stmt.relation.relname if hasattr(create_stmt, 'relation') else "unknown"
-            
-            if hasattr(create_stmt, 'tableElts') and create_stmt.tableElts:
-                for elem in create_stmt.tableElts:
-                    if hasattr(elem, 'contype') and elem.contype == ConstrType.CONSTR_UNIQUE:
-                        issues.append(
-                            Issue(
-                                check_id=self.id,
-                                message=f"Table '{table_name}' created with UNIQUE constraint - may cause issues with large initial datasets",
-                                line=line,
-                                severity=SeverityLevel.LOW,
-                                suggestion=(
-                                    "For large initial datasets, consider creating the table first, adding data, then:\n"
-                                    "  Option 1: Add constraint with NOT VALID and validate separately\n"
-                                    "  Option 2: Create unique index concurrently, then add constraint using the index"
-                                ),
-                                context={"table": table_name, "constraint_type": "UNIQUE"}
-                            )
-                        )
+
 
         return issues
