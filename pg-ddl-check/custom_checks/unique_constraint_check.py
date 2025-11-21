@@ -61,10 +61,10 @@ class AddUniqueConstraintCheck(Check):
                                         severity=self.severity,
                                         suggestion=(
                                             "Use this safer alternative:\n\n"
-                                            "Create unique index concurrently:\n"
-                                            "  CREATE UNIQUE INDEX CONCURRENTLY idx_name ON table_name(column);\n\n"
-                                            "Note: You should check back the validity of the index manually afterwards, "
-                                            "since it might still be invalid due to existing row violating the constraint."
+                                            "1. Create unique index concurrently:\n"
+                                            "   CREATE UNIQUE INDEX CONCURRENTLY idx_name ON table_name(column);\n"
+                                            "2. Add constraint using the index:\n"
+                                            "   ALTER TABLE table_name ADD CONSTRAINT constraint_name UNIQUE USING INDEX idx_name;"
                                         ),
                                         context={"table": table_name, "constraint_type": "UNIQUE"}
                                     )
@@ -86,10 +86,10 @@ class AddUniqueConstraintCheck(Check):
                                 severity=SeverityLevel.LOW,
                                 suggestion=(
                                     "For large initial datasets, consider creating the table first, adding data, then:\n"
-                                    "Create unique index concurrently:\n"
-                                    "  CREATE UNIQUE INDEX CONCURRENTLY idx_name ON table_name(column);\n\n"
-                                    "Note: You should check back the validity of the index manually afterwards, "
-                                    "since it might still be invalid due to existing row violating the constraint."
+                                    "1. Create unique index concurrently:\n"
+                                    "   CREATE UNIQUE INDEX CONCURRENTLY idx_name ON table_name(column);\n"
+                                    "2. Add constraint using the index:\n"
+                                    "   ALTER TABLE table_name ADD CONSTRAINT constraint_name UNIQUE USING INDEX idx_name;"
                                 ),
                                 context={"table": table_name, "constraint_type": "UNIQUE"}
                             )
