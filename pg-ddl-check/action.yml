@@ -1,6 +1,6 @@
 name: 'PostgreSQL DDL Safety Check'
 description: 'Check PostgreSQL DDL migrations for unsafe operations using ddlcheck library with custom rules'
-author: 'YTL Digital'
+author: 'Ryt Bank'
 
 inputs:
   sql-files:
@@ -30,7 +30,7 @@ runs:
       uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6
       with:
         python-version: '3.12'
-        cache: true # cache pip dependencies
+        cache: 'pip' # cache pip dependencies
     
     - name: Install ddlcheck and dependencies
       shell: bash
