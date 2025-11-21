@@ -35,7 +35,7 @@ runs:
     - name: Install ddlcheck and dependencies
       shell: bash
       run: |
-        pip install ddlcheck pglast
+        pip install -r pg-ddl-check/requirements.txt
     
     - name: Copy custom checks to workspace
       shell: bash
