@@ -13,10 +13,9 @@ from ddlcheck.checks import ALL_CHECKS
 # Import our custom checks
 from custom_checks import AddForeignKeyCheck, AddUniqueConstraintCheck
 
-# Add custom checks to the list of all checks
+# Register custom checks
 ALL_CHECKS.append(AddForeignKeyCheck)
 ALL_CHECKS.append(AddUniqueConstraintCheck)
 
 if __name__ == "__main__":
     app()
-
