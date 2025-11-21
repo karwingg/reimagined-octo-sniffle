@@ -68,26 +68,6 @@ class AddForeignKeyCheck(Check):
                                     )
                                 )
 
-        # Check CREATE TABLE with FOREIGN KEY constraints
-        if "CreateStmt" in stmt:
-            create_stmt = stmt["CreateStmt"]
-            table_name = create_stmt.relation.relname if hasattr(create_stmt, 'relation') else "unknown"
-            
-            if hasattr(create_stmt, 'tableElts') and create_stmt.tableElts:
-                for elem in create_stmt.tableElts:
-                    if hasattr(elem, 'contype') and elem.contype == ConstrType.CONSTR_FOREIGN:
-                        issues.append(
-                            Issue(
-                                check_id=self.id,
-                                message=f"Table '{table_name}' created with foreign key constraint",
-                                line=line,
-                                severity=SeverityLevel.MEDIUM,
-                                suggestion=(
-                                    "Consider creating the table first, adding data, "
-                                    "then adding the foreign key with NOT VALID"
-                                ),
-                                context={"table": table_name, "constraint_type": "FOREIGN KEY"}
-                            )
-                        )
+
 
         return issues
