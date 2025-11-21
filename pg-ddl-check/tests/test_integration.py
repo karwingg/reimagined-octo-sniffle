@@ -58,6 +58,7 @@ class TestIntegration(unittest.TestCase):
             "add_column_default_dynamic.sql": "add_column", # ddlcheck might be add_column_with_default
             "add_column_not_null.sql": "add_column",
             "alter_column_type.sql": "alter_column_type",
+            "set_not_null.sql": "set_not_null",
             "add_unique_constraint.sql": "add_unique_constraint",
             "add_foreign_key.sql": "add_foreign_key",
             "drop_column.sql": "drop_column",
