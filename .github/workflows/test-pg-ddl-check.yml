@@ -25,7 +25,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install ddlcheck pglast
+          pip install -r pg-ddl-check/requirements.txt
 
       - name: Run integration tests
         working-directory: pg-ddl-check
